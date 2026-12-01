@@ -981,7 +981,7 @@ const costTxt=v=>v===INF?'∞':v;
 const powTxt=v=>v===INF?'∞':v;
 const allBZ=()=>[...G.p[0].bz,...G.p[1].bz];
 const hasU=(c,k)=>!!c.u&&c.u[k]!==undefined;
-function q29SoldierProt(pi,x){if(x.owner!==undefined&&x.owner!==pi&&!ignored(x)&&D(x).hexIf&&D(x).hexIf(x))return true;if(ignored(x)||!(x.under||[]).some(u=>DEFS[u.id]&&DEFS[u.id].soulHexCost))return false;let sc=null;if(G.spellBy===pi&&G.spellDefCur)sc=G.spellDefCur.cost;else if(G.curSrc&&G.curSrc.owner===pi)sc=cc(G.curSrc);return sc!==null&&sc!==INF&&cc(x)!==INF&&sc<=cc(x);}
+function q29SoldierProt(pi,x){if(x.owner!==undefined&&x.owner!==pi&&!ignored(x)&&D(x).hexIf&&D(x).hexIf(x))return true;if(ignored(x)||!q29SU(x).some(u=>DEFS[u.id]&&DEFS[u.id].soulHexCost))return false;let sc=null;if(G.spellBy===pi&&G.spellDefCur)sc=G.spellDefCur.cost;else if(G.curSrc&&G.curSrc.owner===pi)sc=cc(G.curSrc);return sc!==null&&sc!==INF&&cc(x)!==INF&&sc<=cc(x);}
 function targetable(pi){
   const sp=G.spellBy===pi,O=G.p[1-pi],ed=sp&&O.bz.some(t=>t.hyper&&D(t).hyper&&D(t).hyper.dragonSpellGuard&&!ignored(t));
   const L=O.bz.filter(x=>!(D(x).monoHex&&!ignored(x)&&(sp?!(G.spellDefCur&&(G.spellDefCur.civ||[]).length>1):!!(G.curSrc&&G.curSrc.owner===pi&&!isMultiCard(G.curSrc))))&&!x.dive&&!(D(x).hexproof&&!ignored(x))&&!q29SoldierProt(pi,x)&&!(sp&&(hasU(x,'noSpellTgt')||(D(x).spellHex&&!ignored(x))))&&!(ed&&isDragon(x)));
@@ -1015,11 +1015,13 @@ function ignored(x){
   if(DEFS[x.id].type==='c'&&G.p.some(P=>P.bz.some(h=>h!==x&&h.chosenName===x.id&&!h.ignoreT)))return true;
   return false;
 }
+/* 超魂X：カード自身も超魂Xの能力を持つ（総合ルール817.1a）。下のカード＋自身を返す */
+function q29SU(c){if(!c)return [];const u=c.under||[];const d=DEFS[c.id];if(d&&d.__soul===undefined)d.__soul=Object.keys(d).some(k=>/^soul[A-Z]/.test(k));return d&&d.__soul?[...u,{id:c.id,uid:c.uid,owner:c.owner,selfSoul:true}]:u;}
 function hasKw(c,k){
   if(isLinked(c)&&!c._lk){for(const x of linkMembers(c)){x._lk=1;const r=hasKw(x,k);x._lk=0;if(r)return true;}return false;}
   if(ignored(c))return false;
   if((D(c).kw||[]).includes(k))return true;
-  if(c.under&&c.under.length&&c.under.some(u=>DEFS[u.id]&&DEFS[u.id].soulKw&&DEFS[u.id].soulKw.includes(k)))return true;
+  if(q29SU(c).some(u=>DEFS[u.id]&&DEFS[u.id].soulKw&&DEFS[u.id].soulKw.includes(k)))return true;
   if(c.gk&&c.gk.includes(k))return true;
   if(hasU(c,k))return true;
   if(c.hyper&&D(c).hyper&&(D(c).hyper.kw||[]).includes(k))return true;
@@ -1029,9 +1031,9 @@ function hasKw(c,k){
     if(ignored(x))continue;
     const g=D(x).grant;
     if(g&&g[k]&&g[k](x,c))return true;
-    for(const u of (x.under||[])){const sg=DEFS[u.id]&&DEFS[u.id].soulGrant;if(sg&&sg[k]&&sg[k](x,c))return true;}
+    for(const u of q29SU(x)){const sg=DEFS[u.id]&&DEFS[u.id].soulGrant;if(sg&&sg[k]&&sg[k](x,c))return true;}
   }
-  for(const u of (c.under||[])){const s=DEFS[u.id].soulKw;if(s&&s.includes(k))return true;}
+  for(const u of q29SU(c)){const s=DEFS[u.id].soulKw;if(s&&s.includes(k))return true;}
   return false;
 }
 function linkMembers(c){if(!c||!c.lg||c.owner===undefined||!G)return c?[c]:[];const L=G.p[c.owner].bz.filter(x=>x.lg===c.lg);return L.length?L:[c];}
@@ -1048,8 +1050,8 @@ function pow(c,atk){
   }
   if(c.owner!==undefined&&d.powerPlus&&!ignored(c))v+=d.powerPlus(c)||0;
   if(c.owner!==undefined&&d.powerAtk&&!ignored(c)&&G.atkUid===c.uid)v+=d.powerAtk;
-  if(c.owner!==undefined&&G&&G.p){for(const y of [...G.p[c.owner].bz,...(G.p[c.owner].ts||[])]){if(y!==c&&!ignored(y)&&D(y).auraPow)v+=D(y).auraPow(y,c)||0;if(!ignored(y))for(const u of (y.under||[])){const sd=DEFS[u.id];if(sd&&sd.soulAuraPow)v+=sd.soulAuraPow(y,c)||0;}}
-    if(!ignored(c))for(const u of (c.under||[])){const sd=DEFS[u.id];if(sd&&sd.soulPow)v+=sd.soulPow;if(sd&&sd.soulPowF)v+=sd.soulPowF(c)||0;}
+  if(c.owner!==undefined&&G&&G.p){for(const y of [...G.p[c.owner].bz,...(G.p[c.owner].ts||[])]){if(y!==c&&!ignored(y)&&D(y).auraPow)v+=D(y).auraPow(y,c)||0;if(!ignored(y))for(const u of q29SU(y)){const sd=DEFS[u.id];if(sd&&sd.soulAuraPow)v+=sd.soulAuraPow(y,c)||0;}}
+    if(!ignored(c))for(const u of q29SU(c)){const sd=DEFS[u.id];if(sd&&sd.soulPow)v+=sd.soulPow;if(sd&&sd.soulPowF)v+=sd.soulPowF(c)||0;}
     if(c.atkP&&c.atkP.t===G.turnNo&&G.atkUid===c.uid)v+=c.atkP.v;
     for(const ab of ((G.atkBuff&&G.atkBuff[c.owner])||[]))if(ab.t===G.turnNo&&(!ab.atk||(G.atkUid!=null&&G.cur===c.owner)))v+=ab.v;}
   if(c.owner!==undefined&&d.battlePlus&&!ignored(c)&&G.battling&&G.battling.includes(c))v+=d.battlePlus(c)||0;
@@ -1355,7 +1357,7 @@ function playOptions(pi,card,zone){
     if(d.fushigi)out.push({key:'fushigi',label:`フシギバース${d.fushigi}：自分のクリーチャー1体をマナに置いて、墓地から召喚`,why:putBlocked(pi,card)?'今は出せません':(fushigiCands(pi,card).length?'':'条件を満たすクリーチャーかマナがありません')});
   }else if(zone==='mana'){
     if(d.type==='c'&&!d.fromMana&&G.cur===pi&&G.promT!==G.turnNo&&P.shields.some(s=>s.up&&DEFS[s.id].prom))out.push({key:'prom',label:'レッド・プロミネンス：マナゾーンから召喚する（各ターン1体）',why:castReason(pi,card,'c','mana')});
-    if(d.type==='c'&&!d.fromMana&&G.cur===pi&&G.gyaiaT!==G.turnNo&&P.bz.some(x=>D(x).gyaiaMana&&!ignored(x)))out.push({key:'gyaia',label:'マナゾーンから召喚する（自分のターン中1体）',why:castReason(pi,card,'c','mana')});
+    if(d.type==='c'&&!d.fromMana&&G.cur===pi&&G.gyaiaT!==G.turnNo&&P.bz.some(x=>!ignored(x)&&(D(x).gyaiaMana||q29SU(x).some(u=>DEFS[u.id]&&DEFS[u.id].soulGyaia))))out.push({key:'gyaia',label:'マナゾーンから召喚する（自分のターン中1体）',why:castReason(pi,card,'c','mana')});
     if(d.type==='c'&&hasR(card,'ジャイアント')&&G.cur===pi&&G.akaneT!==G.turnNo&&P.bz.some(x=>D(x).giantMana&&!ignored(x)))out.push({key:'akane',label:'チアスカーレット アカネ：マナゾーンから召喚（その後、山札の上から1枚をマナへ）',why:castReason(pi,card,'c','mana')});
     if(d.type==='c'&&!d.fromMana&&G.cur===pi&&P.bz.some(x=>D(x).manaSummonT&&x.et===G.turnNo&&!ignored(x)))out.push({key:'c',label:'“絶闘乱襲”ブランド：マナゾーンから召喚する',why:castReason(pi,card,'c','mana')});
     if(d.type==='c'&&G.cur===pi&&P.bz.some(x=>x.hyper&&D(x).hyper&&D(x).hyper.manaSummon1&&x.msT!==G.turnNo&&!ignored(x)))out.push({key:'saepo',label:'サエポヨX（ハイパーモード）：マナゾーンから召喚する（各ターン1度）',why:castReason(pi,card,'c','mana')});
@@ -1491,7 +1493,7 @@ async function win(wi,msg){
     if(h&&mc.has('闇')&&mc.has('火')&&await askYN(li,`一王二命三眼槍：負けるかわりに、このカードを見せて山札の下に置きますか？`,h,true)){L.hand.splice(L.hand.indexOf(h),1);L.deck.unshift(plain(h));log(`一王二命三眼槍：${L.name}は負けるかわりに、このカードを山札の下に置いた（${msg}）`);render();return;}}
   if(G.dgProt&&G.dgProt[li]!=null){log(`極限ファイナル革命：${L.name}はゲームに負けない（${msg}）`);render();return;}
   const sm=L.bz.find(x=>D(x).smax&&!ignored(x));
-  const ag=L.bz.find(x=>x.evolved&&(x.under||[]).some(u=>DEFS[u.id].soulAge)&&!ignored(x));
+  const ag=L.bz.find(x=>x.evolved&&q29SU(x).some(u=>DEFS[u.id].soulAge)&&!ignored(x));
   if(ag&&!G.smaxBusy&&await askYN(li,`怒像アゲ（超魂X）：負けるかわりに、『${nameOf(ag)}』の下のカードをすべて墓地に置きますか？`,ag,true)){
     log(`怒像アゲ：${L.name}は負けるかわりに、『${nameOf(ag)}』の下のカードをすべて墓地に置いた（${msg}）`);
     ag.under.forEach(u=>L.grave.push(plain(u)));ag.under=[];render();return;
@@ -1555,6 +1557,7 @@ async function discardCard(pi,card){
   P.grave.push(plain(card));
   log(`${P.name}は『${nameOf(card)}』を捨てた`);render();
   if(D(card).saveDiscardFx&&G.discardBy===1-pi&&!G.over)await q29MiracleStar(pi);
+  if(D(card).onSelfDiscarded&&!G.over)await D(card).onSelfDiscarded(pi,card);
   for(const q of [0,1])for(const y of [...G.p[q].bz]){if(G.over)break;if(G.p[q].bz.includes(y)&&!ignored(y)&&D(y).onAnyDiscard)await D(y).onAnyDiscard(q,y,pi,card);}
   for(const x of [...P.bz]){
     if(G.over)return true;
@@ -1703,7 +1706,7 @@ async function putOnBZ(pi,card,o={}){
     for(const x of [...G.p[1-pi].bz]){
       if(G.over)break;
       if(G.p[1-pi].bz.includes(x)&&!ignored(x)&&D(x).onOppEnter)await D(x).onOppEnter(1-pi,x,c,ctx);
-      if(!G.over&&G.p[1-pi].bz.includes(x)&&!ignored(x)&&!ctx.fromHand&&inPlay(pi,c)&&(x.under||[]).some(u=>DEFS[u.id].soulDock)){log(`ザ・ドック（超魂X）：手札以外から出た『${nameOf(c)}』を破壊する`);await destroy(pi,c);}
+      if(!G.over&&G.p[1-pi].bz.includes(x)&&!ignored(x)&&!ctx.fromHand&&inPlay(pi,c)&&q29SU(x).some(u=>DEFS[u.id].soulDock)){log(`ザ・ドック（超魂X）：手札以外から出た『${nameOf(c)}』を破壊する`);await destroy(pi,c);}
     }
     if(!G.over&&d.type==='c'&&inPlay(pi,c)&&G.enterKill.some(l=>l.t===pi)){log(`ブラックルシファーの効果：『${nameOf(c)}』は破壊される`);await destroy(pi,c);}
     for(const x of [...P.bz,...P.ts]){
@@ -1868,6 +1871,8 @@ async function leaveBZ(pi,c,dest,o={}){
       const out=[P.shields.pop(),P.shields.pop()];out.forEach(s=>P.hand.push(plain(s)));log(`『${nameOf(c)}』は離れず、かわりにシールドを2つ手札に加えた`);render();await shieldsGone(pi,out);return false;
     }
   }
+  if(o.destroy&&!o.noSaver&&!c.replDie&&isCr&&D(c).type==='c'&&((c.under||[]).length||D(c).evo)){const ws=P.bz.find(x=>x!==c&&D(x).saverEvo&&!ignored(x));
+    if(ws&&await askYN(pi,`セイバー：進化クリーチャー：『${nameOf(c)}』が破壊されるかわりに、『${nameOf(ws)}』を破壊しますか？`,c,true)){log(`セイバー！ かわりに『${nameOf(ws)}』が破壊される`);ws.replDie=true;await destroy(pi,ws);delete ws.replDie;return false;}}
   if(o.destroy&&!o.noSaver&&!c.replDie&&civOf(c).filter(v=>v!=='無').length>1){const ws=P.bz.find(x=>x!==c&&D(x).saverMulti&&!ignored(x));
     if(ws&&await askYN(pi,`セイバー：多色エレメント：『${nameOf(c)}』が破壊されるかわりに、『${nameOf(ws)}』を破壊しますか？`,c,cc(c)>cc(ws))){log(`セイバー！ かわりに『${nameOf(ws)}』が破壊される`);ws.replDie=true;await destroy(pi,ws);delete ws.replDie;return false;}}
   if(isCr&&!o.noGneo&&D(c).neo&&D(c).neo.g&&!ignored(c)&&(c.under||[]).length){const us=c.under.splice(0);c.evolved=false;for(const u of us){const pu=plain(u);if(dest==='hand')P.hand.push(pu);else if(dest==='mana')P.mana.push(manaEntry(pu));else if(dest==='deckBottom')P.deck.unshift(pu);else if(dest==='deckTop')P.deck.push(pu);else if(dest==='shield')await addShield(pi,pu);else P.grave.push(pu);}
@@ -1952,7 +1957,7 @@ async function destroyCore(pi,c){
   }
   const nm=nameOf(c);
   if(P.bz.includes(c)&&c.stayT===G.turnNo){log(`『${nm}』は破壊されるかわりにとどまる`);return false;}
-  if(P.bz.includes(c)&&D(c).shieldOnDeath&&!ignored(c)&&await askYN(pi,`『${nm}』は破壊されるかわりにシールド化できます。シールド化しますか？`,c,true)){
+  if(P.bz.includes(c)&&((D(c).shieldOnDeath&&!ignored(c))||(D(c).type==='c'&&((c.under||[]).length>0||!!D(c).evo)&&P.bz.some(x=>D(x).evoShieldSave&&!ignored(x))))&&await askYN(pi,`『${nm}』は破壊されるかわりにシールド化できます。シールド化しますか？`,c,true)){
     log(`『${nm}』は破壊されるかわりにシールド化された`);await leaveBZ(pi,c,'shield');return false;
   }
   const r=await leaveBZ(pi,c,'grave',{destroy:true});
@@ -2207,7 +2212,7 @@ async function playCard(pi,card,o={}){
     }
     if(d.type==='s'){for(const q of [1-pi,pi]){const mb=G.p[q].bz.find(x=>!ignored(x)&&D(x).spellMeteor&&(x.under||[]).length);
       if(mb&&await askYN(q,`メテオバーン（${nameOf(mb)}）：下のカードを1枚墓地に置き、唱えられる『${d.name}』を墓地に置きますか？`,card,q!==pi)){const u=mb.under.pop();G.p[q].grave.push(plain(u));G.p[o.ownerPi!==undefined?o.ownerPi:pi].grave.push(plain(card));log(`メテオバーン！ 『${d.name}』は実行されず、墓地に置かれた`);render();return;}}}
-    G.dfT=G.dfT||{};const dh=O.bz.find(x=>x.tapped&&!ignored(x)&&G.dfT[x.uid]!==G.turnNo&&(x.under||[]).some(u=>DEFS[u.id]&&DEFS[u.id].soulManaCounter));
+    G.dfT=G.dfT||{};const dh=O.bz.find(x=>x.tapped&&!ignored(x)&&G.dfT[x.uid]!==G.turnNo&&q29SU(x).some(u=>DEFS[u.id]&&DEFS[u.id].soulManaCounter));
     if(dh&&await askYN(1-pi,`デル・フィンの虹勲章（超魂X）：『${d.name}』を実行するかわりに、持ち主のマナゾーンに置きますか？`,card,true)){G.dfT[dh.uid]=G.turnNo;await putMana(o.ownerPi!==undefined?o.ownerPi:pi,plain(card),false);log(`『${nameOf(dh)}』の能力：『${d.name}』は実行されず、マナゾーンに置かれた`);render();return;}
   }
   if(o.free&&(d.type==='s'||d.type==='c'))G.freePlayed[pi]=true;
@@ -2252,7 +2257,7 @@ async function playCard(pi,card,o={}){
 /* ===== 戦闘・攻撃 ===== */
 async function guardSwap(pi,c,oi,o){
   const P=G.p[pi];
-  const L=P.bz.filter(g=>g!==c&&((!g.tapped&&hasKw(g,'superGuard'))||(D(g).giantGuard&&!ignored(g)&&hasR(c,'ジャイアント')&&o&&o.owner!==pi)||(D(g).snowGuard&&!ignored(g)&&hasR(c,'スノーフェアリー')&&o&&o.owner!==pi)));
+  const L=P.bz.filter(g=>g!==c&&((!g.tapped&&hasKw(g,'superGuard'))||(D(g).giantGuard&&!ignored(g)&&hasR(c,'ジャイアント')&&o&&o.owner!==pi)||(D(g).snowGuard&&!ignored(g)&&hasR(c,'スノーフェアリー')&&o&&o.owner!==pi)||(D(g).anyGuard&&!ignored(g))));
   if(!L.length)return c;
   let g=null;
   if(P.cpu){
@@ -2264,7 +2269,7 @@ async function guardSwap(pi,c,oi,o){
     g=await ask(pi,`スーパーガードマン：『${nameOf(c)}』がバトルします。かわりにバトルさせますか？`,op,{card:c});
   }
   if(!g)return c;
-  if(!(D(g).giantGuard&&!hasKw(g,'superGuard')))g.tapped=true;log(`${D(g).giantGuard?'ゴルファンタジスタ':'スーパーガードマン'}！ 『${nameOf(g)}』がかわりにバトルする`);render();
+  if(!((D(g).giantGuard||D(g).anyGuard)&&!hasKw(g,'superGuard')))g.tapped=true;log(`${D(g).giantGuard?'ゴルファンタジスタ':'スーパーガードマン'}！ 『${nameOf(g)}』がかわりにバトルする`);render();
   await onTappedHook(pi,g);
   return g;
 }
@@ -2304,6 +2309,7 @@ async function battle(ai,a,bi,b){
     if(G.over)return;
     if(G.p[wi].bz.includes(x)&&!ignored(x)&&D(x).onMyBattleWin)await D(x).onMyBattleWin(wi,x,w,loser);
   }
+  if(!G.over&&G.p[wi].bz.includes(w)&&!ignored(w))for(const u of [...q29SU(w)]){if(G.over)break;const ud=DEFS[u.id];if(ud&&ud.soulBattleWin&&G.p[wi].bz.includes(w))await ud.soulBattleWin(wi,w,loser);}
 }
 async function trigger(pi,card,atkPi,o={}){
   const P=G.p[pi],d=D(card);
@@ -2318,7 +2324,7 @@ async function trigger(pi,card,atkPi,o={}){
     if(use){log('S・トリガー発動！');await playCard(pi,card,{free:true,from:'hand',face:'s',via:'trigger'});}
     return;
   }
-  const st=d.st||d.superST||o.forceST||(d.stIf&&d.stIf(pi))||(eliz&&d.type==='s')||sn29ok(d);
+  const st=d.st||d.superST||o.forceST||(d.type==='c'&&(d.neo||d.evo)&&P.bz.some(x=>!ignored(x)&&q29SU(x).some(u=>DEFS[u.id]&&DEFS[u.id].soulShieldST)))||(d.stIf&&d.stIf(pi))||(eliz&&d.type==='s')||sn29ok(d);
   if(st&&(d.type==='c'?!putBlocked(pi,card)&&!d.evo&&!summonLock(pi,card):d.type==='s'?!spellBanned(pi,d):true)){
     const sFx=!!d.superST&&P.shields.length===0;
     const nm=d.superST?'スーパー・S・トリガー':'S・トリガー';
@@ -2327,7 +2333,7 @@ async function trigger(pi,card,atkPi,o={}){
     return;
   }
   const atkr=G.atkUid!=null?findBz(G.atkUid):null;
-  const noG=atkr&&!ignored(atkr)&&((atkr.under||[]).some(u=>DEFS[u.id].soulRiful)||D(atkr).noGstrikeAtk);
+  const noG=atkr&&!ignored(atkr)&&(q29SU(atkr).some(u=>DEFS[u.id].soulRiful)||D(atkr).noGstrikeAtk);
   if(!noG&&(d.kw||[]).includes('gstrike')||!noG&&hasR(card,'デモニオ')&&P.bz.some(x=>x.hyper&&D(x).hyper&&D(x).hyper.demGstrike&&!ignored(x))||!noG&&(hasR(card,'ディスペクター')&&P.bz.some(x=>D(x).dispGstrike&&!ignored(x)))){
     const L=G.p[atkPi].bz;if(!L.length)return;
     const use=await askYN(pi,`G・ストライク！『${d.name}』を見せて、相手のクリーチャーを1体攻撃できなくしますか？`,card,true);
@@ -2343,7 +2349,7 @@ async function breakShields(ai,att){
   const oi=1-ai,O=G.p[oi];
   let n=worldBr(att)?O.shields.length:breakCount(att);
   if(O.shields.some(s=>s.up&&DEFS[s.id].rose)&&n>1){n=1;log('ローズ・キャッスル：相手のクリーチャーは、1度に1つしかシールドをブレイクできない');}
-  const pb=[D(att).preBreak,att.hyper&&D(att).hyper&&D(att).hyper.preBreak,...(ignored(att)?[]:(att.under||[]).map(u=>DEFS[u.id]&&DEFS[u.id].soulPreBreak))].filter(Boolean);
+  const pb=[D(att).preBreak,att.hyper&&D(att).hyper&&D(att).hyper.preBreak,...(ignored(att)?[]:q29SU(att).map(u=>DEFS[u.id]&&DEFS[u.id].soulPreBreak))].filter(Boolean);
   if(pb.length&&!ignored(att)&&!(D(att).dwbSava||D(att).dwb||D(att).millInstead)){for(let k=0;k<n&&O.shields.length&&!G.over;k++){for(const f of pb){if(G.over)return;await f(ai,att);}if(G.over)return;await breakSome(ai,oi,att,1);}return;}
   if(D(att).dwbSava&&!ignored(att)){
     log('ドラゴン・W・ブレイカー！');
@@ -2594,7 +2600,7 @@ async function attack(ai,a,t){
     /* 攻撃する時の能力：攻撃を宣言したクリーチャーのものだけがトリガーする（革命チェンジ・侵略などで後から出たクリーチャーの「攻撃する時」はトリガーしない） */
     const atkBlk=G.p[1-ai].bz.some(y=>!ignored(y)&&D(y).blockAtkIf&&D(y).blockAtkIf(y,a));if(atkBlk)log('相手の能力で、このクリーチャーの「攻撃する時」の能力はトリガーしない');
     if(!atkBlk&&!ignored(a)&&D(a).onAttack){const ps=G.curSrc;G.curSrc=a;try{await D(a).onAttack(ai,a);}finally{G.curSrc=ps;}if(G.over||!P.bz.includes(a))return;}
-    if(!atkBlk&&!ignored(a))for(const u of [...(a.under||[])]){if(G.over||!P.bz.includes(a))return;const ud=DEFS[u.id];if(ud&&ud.soulAttack)await ud.soulAttack(ai,a);}
+    if(!atkBlk&&!ignored(a))for(const u of [...q29SU(a)]){if(G.over||!P.bz.includes(a))return;const ud=DEFS[u.id];if(ud&&ud.soulAttack)await ud.soulAttack(ai,a);}
     for(const x of (atkBlk?[]:linkMembers(a))){if(x===a||ignored(x)||!D(x).onAttack||!P.bz.includes(x))continue;await D(x).onAttack(ai,x);if(G.over||!P.bz.includes(a))return;}
     a=await tryRevChange(ai,a);G.atkUid=a.uid;
     if(G.over)return;
@@ -2604,7 +2610,6 @@ async function attack(ai,a,t){
     for(const u of (a.under||[])){
       if(ignored(a))break;
       if(D(u).chokon){await chokonRun(ai,a,D(u).cost);if(G.over||!P.bz.includes(a))return;}
-      if(D(u).soulAttack){await D(u).soulAttack(ai,a);if(G.over||!P.bz.includes(a))return;}
     }
     if(!D(a).smash&&D(a).side&&D(a).type==='c'&&!ignored(a)&&P.bz.some(x=>D(x).akashic&&!ignored(x))&&!(G.akT&&G.akT[ai]===G.turnNo)){
       if(await askYN(ai,`アカシック・ゼノン：呪文側『${D(a).side.name}』を、バトルゾーンに置いたままコストを支払わずに唱えますか？`,a,true)){G.akT=G.akT||[null,null];G.akT[ai]=G.turnNo;await castInPlace(ai,a,D(a).side,{free:true});}
@@ -2962,7 +2967,7 @@ async function endTurn(pi,eo){
     if(G.over)return;
     if(!inPlay(1-pi,c)||ignored(c))continue;
     if(D(c).oppEndFx)await D(c).oppEndFx(1-pi,c);
-    for(const u of (c.under||[])){if(G.over)return;if(D(u).soulOppEnd&&inPlay(1-pi,c))await D(u).soulOppEnd(1-pi,c);}
+    for(const u of q29SU(c)){if(G.over)return;if(D(u).soulOppEnd&&inPlay(1-pi,c))await D(u).soulOppEnd(1-pi,c);}
   }
   for(const s of [...P.shields]){if(G.over)return;if(s.up&&P.shields.includes(s)&&D(s).castleMyEnd)await D(s).castleMyEnd(pi,s);}
   for(const s of [...O.shields]){if(G.over)return;if(s.up&&O.shields.includes(s)&&D(s).castleOppEnd)await D(s).castleOppEnd(1-pi,s);}
@@ -3412,7 +3417,7 @@ async function manaHooks(pi,e){
 }
 const robinOn=pi=>!!G&&G.p[1-pi].bz.some(x=>D(x).robin&&!ignored(x));
 const isGuardC=c=>!!D(c).guardman||(D(c).kw||[]).includes('guardman')||(c.gk||[]).includes('guardman')||(D(c).kw||[]).includes('superGuard')||(c.gk||[]).includes('superGuard');
-function guardFree(c){if(c.owner!==undefined&&G&&G.p&&G.p[c.owner].bz.some(y=>!ignored(y)&&(y.under||[]).some(u=>DEFS[u.id]&&DEFS[u.id].soulIgnoreNoAtk)))return true;return c.owner!==undefined&&isGuardC(c)&&G.p[c.owner].bz.some(x=>D(x).guardBoost&&!ignored(x));}
+function guardFree(c){if(c.owner!==undefined&&G&&G.p&&G.p[c.owner].bz.some(y=>!ignored(y)&&q29SU(y).some(u=>DEFS[u.id]&&DEFS[u.id].soulIgnoreNoAtk)))return true;return c.owner!==undefined&&isGuardC(c)&&G.p[c.owner].bz.some(x=>D(x).guardBoost&&!ignored(x));}
 /* スペース・チャージ：マナに置かれたカードの文明ごとに能力を使える */
 async function spaceCharge(pi,c,e){
   const sp=D(c).space;if(!sp)return;
@@ -5597,7 +5602,6 @@ DEFS.c245={name:'～墓碑に刻まれし魔弾の名～',civ:['闇'],cost:4,pow
     const n=cc(d);if(n<=0||n>=99)return;
     if(await askYN(pi,`魔弾の名：自分の山札の上から${n}枚を墓地に置きますか？`,c,G.p[pi].deck.length>n+10))await mill(pi,n);
   },
-  async onAttack(pi,c){await bohi(pi,c);},
   async soulAttack(pi,c){await bohi(pi,c);}};
 async function bohi(pi,c){
   const L=G.p[pi].grave.filter(x=>nonEvo(x)&&cc(x)<cc(c)&&!putBlocked(pi,x));
@@ -5616,12 +5620,11 @@ async function land(pi,c){
 }
 DEFS.c246={name:'夢の轟速 ザ・ランド',civ:['火'],cost:5,power:8000,type:'c',race:['ソニック・コマンド','侵略者','フュージョナー'],kw:['gstrike','sa','wbreaker'],
   txt:['G・ストライク','スピードアタッカー／W・ブレイカー','超魂X（これがクリーチャーの下にあれば、そのクリーチャーにも以下の能力を与える）','▶このクリーチャーが攻撃する時、自分の山札の上から2枚を見る。その中からこのクリーチャー以下のコストのクリーチャーを1体出してもよい。このターン、そのクリーチャーに「スピードアタッカー」を与える。その後、残りを好きな順序で山札の下に置く。'],
-  async onAttack(pi,c){await land(pi,c);},async soulAttack(pi,c){await land(pi,c);}};
+  async soulAttack(pi,c){await land(pi,c);}};
 
 DEFS.c247={name:'魔誕の悪魔デスモナーク',civ:['火'],cost:3,power:3000,type:'c',race:['デーモン・コマンド','フュージョナー'],
   txt:['このクリーチャーが出た時、自分の山札の上から4枚を見る。その中からNEOクリーチャーまたは進化クリーチャーを1体表向きにし、手札に加えてもよい。残りを好きな順序で山札の下に置く。','超魂X（これがクリーチャーの下にあれば、そのクリーチャーにも以下の能力を与える）','▶各ターン、このクリーチャーの最初の攻撃の終わりに、このクリーチャーをアンタップする。'],
   async onEnter(pi){await lookPick(pi,4,x=>DEFS[x.id].type==='c'&&(DEFS[x.id].evo||DEFS[x.id].neo),'手札に加えるNEO／進化クリーチャー',{reveal:true});},
-  async onAttack(pi,c){if(c.atkN===1)c.uaf=true;},
   async soulAttack(pi,c){if(c.atkN===1)c.uaf=true;}};
 
 DEFS.c248={name:'邪眼破壊神デスアポロヌス・ドラゲリオン',civ:['闇','火'],cost:13,power:13000,type:'c',race:['ゴッド・ガルド','ティラノ・ドレイク'],kw:['gstrike','powered'],
@@ -11141,7 +11144,7 @@ DEFS.c1233={name:'暗雲タル漆黒ノ魔剣',civ:['火'],cost:3,type:'t',race:
   txt:['G・ストライク','シンカライズ','このタマシードが出た時、自分の手札を2枚まで捨ててもよい。その後、こうして捨てた枚数より1枚多くカードを引く。その後、このタマシードを自分のNEOクリーチャーか進化クリーチャー1体の下に置いてもよい。','超魂X：これがクリーチャーの下にあれば、そのクリーチャーにも次の能力を与える。','▶剣・ソウル：このクリーチャーが攻撃する時、それが《究極の虚 ジャシン＝ヴリドガルド》で、異なるソウルを3つ以上持っていれば、相手のクリーチャーをすべて破壊する。その後、このクリーチャーは相手のシールドを好きな数ブレイクする。'],
   async onEnter(pi,c){const P=G.p[pi];let n=0;for(let i=0;i<2&&P.hand.length;i++){const x=await choose(pi,`捨てる手札（${i+1}/2・捨てなくてもよい）`,P.hand,l=>n<1?cpuDiscardPick(l):null,true);if(!x)break;await discardCard(pi,x);n++;}await draw(pi,n+1);if(G.over)return;
     const L=P.bz.filter(y=>D(y).type==='c'&&(D(y).evo||y.evolved||(y.under||[]).length));if(!L.length||!P.ts.includes(c))return;const t=await choose(pi,'このタマシードを下に置くクリーチャー（置かなくてもよい）',L,bigPick,true);if(!t)return;P.ts.splice(P.ts.indexOf(c),1);t.under=t.under||[];t.under.push(plain(c));log(`魔剣を『${nameOf(t)}』の下に置いた`);render();},
-  async soulAttack(pi,a){if(D(a).name!=='究極の虚 ジャシン＝ヴリドガルド')return;const kinds=new Set((a.under||[]).map(u=>DEFS[u.id].soulKind).filter(Boolean));if(kinds.size<3)return;
+  async soulAttack(pi,a){if(D(a).name!=='究極の虚 ジャシン＝ヴリドガルド')return;const kinds=new Set(q29SU(a).map(u=>DEFS[u.id].soulKind).filter(Boolean));if(kinds.size<3)return;
     await massDestroy(G.p[1-pi].bz.filter(x=>D(x).type==='c').map(x=>[1-pi,x]));if(G.over)return;const n=G.p[1-pi].shields.length;if(n)await breakSome(pi,1-pi,a,n);}};
 DEFS.c1227.soulKind='魂';
 
@@ -11163,7 +11166,7 @@ DEFS.c1236={name:'ウルの天宝',civ:['光'],cost:4,type:'t',race:['エンジ�
   async onEnter(pi,c){const P=G.p[pi];if(!P.ts.includes(c))return;const L=P.hand.filter(h=>{const d=DEFS[h.id];return d.type==='c'&&d.neo&&d.cost<=6&&d.neo.test(c)&&!putBlocked(pi,h);});const h=await choose(pi,'このタマシードの上に置くコスト6以下のNEOクリーチャー',L,bigPick,true);if(!h)return;zoneRemove(pi,h,'hand');await evolveInto(pi,plain(h),[c],{summon:false});}};
 {const _po30=playOptions;playOptions=function(pi,card,zone){const out=_po30(pi,card,zone);try{const P=G.p[pi];
   if(zone==='mana'&&D(card).type==='t'&&G.cur===pi&&P.bz.some(x=>D(x).manaTama&&!ignored(x)))out.push({key:'c',label:"Drache der'Zen：マナゾーンから実行する",why:castReason(pi,card,'c','mana'),q29tama:true});
-  if(zone==='mana'&&G.cur===pi&&hasR(card,'デーモン・コマンド')&&P.bz.some(x=>!ignored(x)&&(x.under||[]).some(u=>DEFS[u.id].soulMirror))&&!out.some(o=>o.key==='c'))out.push({key:'c',label:'鏡・ソウル：マナゾーンから実行する',why:castReason(pi,card,D(card).type==='s'?'c':'c','mana')});
+  if(zone==='mana'&&G.cur===pi&&hasR(card,'デーモン・コマンド')&&P.bz.some(x=>!ignored(x)&&q29SU(x).some(u=>DEFS[u.id].soulMirror))&&!out.some(o=>o.key==='c'))out.push({key:'c',label:'鏡・ソウル：マナゾーンから実行する',why:castReason(pi,card,D(card).type==='s'?'c':'c','mana')});
   }catch(e){}return out;};}
 {const _rp30=runPlay;runPlay=async function(pi,card,zone,key){const tama=zone==='mana'&&DEFS[card.id]&&DEFS[card.id].type==='t'&&G.p[pi].bz.some(x=>D(x).manaTama&&!ignored(x));const r=await _rp30.apply(this,arguments);
   if(tama&&r!==false&&!G.over&&!G.p[pi].mana.some(m=>m.card===card)&&await askYN(pi,"Drache der'Zen：山札の上から1枚をタップしてマナゾーンに置きますか？",null,true))await manaTop(pi,1,true);return r;};}
@@ -11235,7 +11238,7 @@ DEFS.c1249={name:'ハイヒール＝ハミール',civ:['水','闇','火'],cost:3
   txt:['このクリーチャーが出た時、自分の山札の上から5枚を墓地に置いてもよい。','パワード・ブレイカー','超魂X：これがクリーチャーの下にあれば、そのクリーチャーにも次の能力を与える。','▶各ターン、はじめて自分の墓地からカードが離れた時、このターン、このクリーチャーのパワーを+3000する。その後、カードを1枚引いてもよい。'],
   async onEnter(pi,c){if(await askYN(pi,'山札の上から5枚を墓地に置きますか？',c,G.p[pi].deck.length>12))await mill(pi,5);}};
 {const _zr29=zoneRemove;zoneRemove=function(pi,card,z){const r=_zr29.apply(this,arguments);
-  try{if(z==='grave'&&G&&G.p&&!G.over){G.gLeaveT=G.gLeaveT||{};const k=pi+':'+G.turnNo;if(!G.gLeaveT[k]){G.gLeaveT[k]=1;const hs=G.p[pi].bz.filter(x=>!ignored(x)&&(D(x).soulGraveLeave||(x.under||[]).some(u=>DEFS[u.id].soulGraveLeave)));
+  try{if(z==='grave'&&G&&G.p&&!G.over){G.gLeaveT=G.gLeaveT||{};const k=pi+':'+G.turnNo;if(!G.gLeaveT[k]){G.gLeaveT[k]=1;const hs=G.p[pi].bz.filter(x=>!ignored(x)&&(D(x).soulGraveLeave||q29SU(x).some(u=>DEFS[u.id].soulGraveLeave)));
     if(hs.length)setTimeout(async()=>{for(const x of hs){if(!G||G.over||!G.p[pi].bz.includes(x))continue;await powMod(x,3000);log(`ハミール：『${nameOf(x)}』のパワー+3000（墓地からカードが離れた）`);if(await askYN(pi,'カードを1枚引きますか？',x,G.p[pi].deck.length>5))await draw(pi,1);}},0);}}}catch(e){}
   return r;};}
 
@@ -11318,7 +11321,7 @@ DEFS.c1267={name:'ブレイドラッシュの炎霊',civ:['火'],cost:4,type:'t'
     if(w>=0){const sh=await choose(pi,'ブレイクするシールド',G.p[w].shields,l=>l[0]);if(sh)await breakSome(pi,w,null,1,[sh]);}if(!G.over)await q29TamaUnder(pi,c,'ブレイドラッシュの炎霊');}};
 {const _zr30=zoneRemove;zoneRemove=function(pi,card,z){const r=_zr30.apply(this,arguments);
   try{if(z==='grave'&&G&&G.p&&!G.over){G.gLeaveT3=G.gLeaveT3||{};const k=pi+':'+G.turnNo;if(!G.gLeaveT3[k]){G.gLeaveT3[k]=1;const P=G.p[pi];
-    const ms=P.bz.filter(x=>!ignored(x)&&(x.under||[]).some(u=>DEFS[u.id].soulGraveMill));const bs=P.bz.filter(x=>!ignored(x)&&D(x).graveLeaveBattle);
+    const ms=P.bz.filter(x=>!ignored(x)&&q29SU(x).some(u=>DEFS[u.id].soulGraveMill));const bs=P.bz.filter(x=>!ignored(x)&&D(x).graveLeaveBattle);
     if(ms.length||bs.length)setTimeout(async()=>{for(const x of ms){if(!G||G.over||!P.bz.includes(x))continue;if(await askYN(pi,'カワグーツ＝アグース（超魂X）：山札の上から3枚を墓地に置きますか？',x,P.deck.length>10))await mill(pi,3);}
       for(const x of bs){if(!G||G.over||!P.bz.includes(x))continue;await battleOpp(pi,x,'パイロー＝アイロとバトルさせる相手のクリーチャー（選ばなくてもよい）');}},0);}}}catch(e){}
   return r;};}
@@ -11444,7 +11447,7 @@ DEFS.c1301={name:'スマッシュ・ホーンの地版',civ:['自然'],cost:6,ty
   async onEnter(pi){const t=await chooseOpp(pi,'マナゾーンに置く相手のクリーチャー');if(t)await toOwner(t,'mana');}};
 DEFS.c1302={name:'メリッサの地版',civ:['自然'],cost:1,type:'t',race:['スノーフェアリー','フュージョナー'],kw:['gstrike'],shinka:true,soulManaSave:true,
   txt:['G・ストライク','シンカライズ','超魂X：これがクリーチャーの下にあれば、そのクリーチャーにも以下の能力を与える。','▶このエレメントが離れる時、かわりにタップしてマナゾーンに置いてもよい。']};
-{const _to32=targetOptions;targetOptions=function(pi,a){return _to32(pi,a).filter(o=>!(o.value&&o.value.kind==='creature'&&o.value.c&&!ignored(o.value.c)&&(o.value.c.under||[]).some(u=>DEFS[u.id]&&DEFS[u.id].soulNoBeAtk)));};}
+{const _to32=targetOptions;targetOptions=function(pi,a){return _to32(pi,a).filter(o=>!(o.value&&o.value.kind==='creature'&&o.value.c&&!ignored(o.value.c)&&q29SU(o.value.c).some(u=>DEFS[u.id]&&DEFS[u.id].soulNoBeAtk)));};}
 
 /* ===== DM26-EX5 未収録分 ===== */
 const q29SF=x=>hasR(x,'スノーフェアリー');
@@ -11817,7 +11820,7 @@ DEFS.c1383={name:'ARTIFICIAL REALITY CHARGER',civ:['水'],cost:9,type:'s',race:[
 {const _pb36=putOnBZ;putOnBZ=async function(pi,card,o){const r=await _pb36.apply(this,arguments);try{if(r&&r.uid!==undefined&&G.p[pi].bz.includes(r)&&D(r).type==='c'&&G.p[1-pi].bz.some(x=>D(x).oppEnterTapped&&!ignored(x))&&!r.tapped){r.tapped=true;log(`『${nameOf(r)}』はタップして出た`);}}catch(e){}return r;};}
 {const _pc36=playCard;playCard=async function(pi,card,o){const k=pi+':'+G.turnNo;const b=((G.ncC||{})[k]||0);const r=await _pc36.apply(this,arguments);try{if(((G.ncC||{})[k]||0)>b&&!G.over){for(const q of [0,1])for(const y of [...G.p[q].bz]){if(G.over)break;if(G.p[q].bz.includes(y)&&!ignored(y)&&D(y).onNCExec)await D(y).onNCExec(q,y);}}}catch(e){console.error(e);}return r;};}
 {const _st36=startTurn;startTurn=async function(pi){try{G.noDie29=(G.noDie29||[]).filter(l=>l.t===G.turnNo&&false);G.spLock29=(G.spLock29||[]).filter(l=>l.by!==pi);const P=G.p[pi];G.untapN29={pi,t:G.turnNo+1,n:P.bz.filter(x=>D(x).type==='c'&&x.tapped&&!hasU(x,'noUntap')&&!(D(x).noSelfUntap&&!ignored(x))).length};}catch(e){}return _st36.apply(this,arguments);};}
-{const _et36=endTurn;endTurn=async function(pi,eo){try{const P=G.p[pi];for(const y of [...P.bz]){if(G.over)break;if(!P.bz.includes(y)||ignored(y))continue;for(const u of (y.under||[])){const ud=DEFS[u.id];if(ud&&ud.soulEnd&&!G.over)await ud.soulEnd(pi,y);}}}catch(e){console.error(e);}return _et36.apply(this,arguments);};}
+{const _et36=endTurn;endTurn=async function(pi,eo){try{const P=G.p[pi];for(const y of [...P.bz]){if(G.over)break;if(!P.bz.includes(y)||ignored(y))continue;for(const u of q29SU(y)){const ud=DEFS[u.id];if(ud&&ud.soulEnd&&!G.over)await ud.soulEnd(pi,y);}}}catch(e){console.error(e);}return _et36.apply(this,arguments);};}
 
 /* ===== DM25-RP3（第2弾） ===== */
 DEFS.c1384={name:'邪幽 ジャジーガイスト',civ:['闇'],cost:3,power:5000,type:'c',race:['アビスドラゴン'],kw:['blocker'],jazzyDraw:true,
@@ -11884,8 +11887,8 @@ DEFS.c1397={name:'魔誕の覇王アザファウスト',civ:['火'],cost:4,power
 {const _po37=playOptions;playOptions=function(pi,card,zone){const out=_po37(pi,card,zone);try{const d=DEFS[card.id];if(zone==='grave'&&d&&d.type==='c'&&G.cur===pi&&G.zundoT!==pi+':'+G.turnNo&&G.p[pi].bz.some(x=>D(x).zundoGrave&&!ignored(x))&&!out.some(o=>o.key==='c'))out.push({key:'zundo',label:'ズン＝ドー：墓地から召喚する（ターンに1度）',why:castReason(pi,card,'c','grave')});}catch(e){}return out;};}
 {const _rp37=runPlay;runPlay=async function(pi,card,zone,key){if(key!=='zundo')return _rp37.apply(this,arguments);G.zundoT=pi+':'+G.turnNo;return _rp37.call(this,pi,card,zone,'c');};}
 {const _sh37=shieldsGone;shieldsGone=async function(pi,list){const r=await _sh37.apply(this,arguments);try{if(list&&list.length&&!G.over){const q=1-pi;for(const y of [...G.p[q].bz]){if(G.over)break;if(G.p[q].bz.includes(y)&&D(y).oppShieldLeaveDraw&&!ignored(y)&&G.p[q].deck.length&&await askYN(q,'熱き邪道 レッドゾーンZ：相手のシールドが離れたので、カードを1枚引きますか？',null,true))await draw(q,1);}}}catch(e){console.error(e);}return r;};}
-{const _bs37=breakSome;breakSome=async function(atkPi,defPi,src,n,pick){try{const P=G.p[defPi];if(n>0&&!G.over){const h=P.bz.find(x=>!ignored(x)&&(x.under||[]).some(u=>DEFS[u.id]&&DEFS[u.id].soulShieldSave)&&x.under.length);if(h&&await askYN(defPi,`～輝きは奇跡そのもの～（超魂X）：シールドが離れるかわりに、『${nameOf(h)}』の下のカードをすべて墓地に置きますか？`,h,true)){const us=h.under.splice(0);us.forEach(u=>P.grave.push(plain(u)));log(`シールドのかわりに、下のカード${us.length}枚を墓地に置いた`);render();await q29UnderLeft(defPi,h,us,'grave');n=n-1;if(n<=0)return 0;arguments[3]=n;}}}catch(e){console.error(e);}return _bs37.call(this,atkPi,defPi,src,n,pick);};}
-{const _lb37=leaveBZ;leaveBZ=async function(pi,c,dest,o){try{if(c&&G.p[pi]&&G.p[pi].bz.includes(c)&&!ignored(c)&&(c.under||[]).length&&(c.under||[]).some(u=>DEFS[u.id]&&DEFS[u.id].soulUnderSave)&&!(o&&o.noSaver)){const us=c.under.splice(0);us.forEach(u=>G.p[pi].grave.push(plain(u)));log(`黒喜剣 エルナグニル（超魂X）：『${nameOf(c)}』は離れるかわりに、下のカード${us.length}枚を墓地に置いた`);render();await q29UnderLeft(pi,c,us,'grave');return false;}}catch(e){console.error(e);}return _lb37.apply(this,arguments);};}
+{const _bs37=breakSome;breakSome=async function(atkPi,defPi,src,n,pick){try{const P=G.p[defPi];if(n>0&&!G.over){const h=P.bz.find(x=>!ignored(x)&&q29SU(x).some(u=>DEFS[u.id]&&DEFS[u.id].soulShieldSave)&&x.under.length);if(h&&await askYN(defPi,`～輝きは奇跡そのもの～（超魂X）：シールドが離れるかわりに、『${nameOf(h)}』の下のカードをすべて墓地に置きますか？`,h,true)){const us=h.under.splice(0);us.forEach(u=>P.grave.push(plain(u)));log(`シールドのかわりに、下のカード${us.length}枚を墓地に置いた`);render();await q29UnderLeft(defPi,h,us,'grave');n=n-1;if(n<=0)return 0;arguments[3]=n;}}}catch(e){console.error(e);}return _bs37.call(this,atkPi,defPi,src,n,pick);};}
+{const _lb37=leaveBZ;leaveBZ=async function(pi,c,dest,o){try{if(c&&G.p[pi]&&G.p[pi].bz.includes(c)&&!ignored(c)&&(c.under||[]).length&&q29SU(c).some(u=>DEFS[u.id]&&DEFS[u.id].soulUnderSave)&&!(o&&o.noSaver)){const us=c.under.splice(0);us.forEach(u=>G.p[pi].grave.push(plain(u)));log(`黒喜剣 エルナグニル（超魂X）：『${nameOf(c)}』は離れるかわりに、下のカード${us.length}枚を墓地に置いた`);render();await q29UnderLeft(pi,c,us,'grave');return false;}}catch(e){console.error(e);}return _lb37.apply(this,arguments);};}
 {const noLook=pi=>G&&G.p&&G.p[1-pi]&&G.p[1-pi].bz.some(x=>D(x).oppNoDeckLook&&!ignored(x));
  const _ln37=lookN;lookN=function(pi,n){if(noLook(pi)){log('～禁じられた蒸熱～：山札を見られない');return [];}return _ln37.apply(this,arguments);};
  const _tn37=topN;topN=function(pi,n){if(noLook(pi)&&!G.q29TopOk){log('～禁じられた蒸熱～：山札を表向きにできない');return [];}return _tn37.apply(this,arguments);};
@@ -11941,7 +11944,7 @@ DEFS.c1411={name:'♪減れば増える コインは天下の まわりモノ',c
   async onCast(pi){const x=await choose(pi,'選ぶ自分のクリーチャー',G.p[pi].bz.filter(y=>D(y).type==='c'),bigPick);if(x){x.brkShield29=G.turnNo;log(`このターン、『${nameOf(x)}』がシールドをブレイクした時、カードを1枚シールド化する`);}}};
 /* RP3第3弾 共通処理 */
 {const _at38=attack;attack=async function(ai,a,t){try{const P=G.p[ai];if((G.atkN[ai]||0)===1&&!G.over&&!P.bz.some(x=>D(x).jiosMana)){const m=P.mana.find(e=>DEFS[e.card.id].jiosMana);if(m&&!putBlocked(ai,m.card)&&await askYN(ai,'黒魔誕ダーク・ジオス：2度目の攻撃なので、マナゾーンから出しますか？',m.card,true))await putFrom(ai,m.card,'mana');}}catch(e){console.error(e);}return _at38.apply(this,arguments);};}
-{const _pc38=playCard;playCard=async function(pi,card,o){const r=await _pc38.apply(this,arguments);try{if(!G.over&&((G.atkN[0]||0)+(G.atkN[1]||0)>0)){const P=G.p[pi];for(const y of [...P.bz]){if(G.over)break;if(!P.bz.includes(y)||ignored(y))continue;if((y.under||[]).some(u=>DEFS[u.id]&&DEFS[u.id].soulExecDraw)&&P.deck.length&&await askYN(pi,'インフェル＝フェルト（超魂X）：カードを1枚引きますか？',null,true))await draw(pi,1);}}}catch(e){console.error(e);}return r;};}
+{const _pc38=playCard;playCard=async function(pi,card,o){const r=await _pc38.apply(this,arguments);try{if(!G.over&&((G.atkN[0]||0)+(G.atkN[1]||0)>0)){const P=G.p[pi];for(const y of [...P.bz]){if(G.over)break;if(!P.bz.includes(y)||ignored(y))continue;if(q29SU(y).some(u=>DEFS[u.id]&&DEFS[u.id].soulExecDraw)&&P.deck.length&&await askYN(pi,'インフェル＝フェルト（超魂X）：カードを1枚引きますか？',null,true))await draw(pi,1);}}}catch(e){console.error(e);}return r;};}
 {const _bs38=breakSome;breakSome=async function(atkPi,defPi,src,n,pick){const b=G.p[defPi].shields.length;const r=await _bs38.apply(this,arguments);try{if(src&&src.brkShield29===G.turnNo&&!G.over&&G.p[defPi].shields.length<b){const P=G.p[src.owner];const opts=[];if(P.hand.length)opts.push({label:'手札から',value:'h'});if(P.deck.length)opts.push({label:'山札の上から',value:'d'});if(opts.length){const v=await modeAsk(src.owner,'♪減れば増える：どこからシールド化しますか？',opts,'d');if(v==='h'){const h=await choose(src.owner,'シールド化する手札',P.hand,cpuDiscardPick);if(h){P.hand.splice(P.hand.indexOf(h),1);await addShield(src.owner,plain(h));log('手札を1枚シールド化した');}}else await shieldTop(src.owner,1);}}}catch(e){console.error(e);}return r;};}
 {const lockOn=pi=>G&&G.p&&G.p[1-pi]&&G.p[1-pi].bz.some(x=>D(x).oppDeckLock&&!ignored(x));
  const _m38=mill,_mt38=manaTop,_s38=shieldTop;
@@ -12200,12 +12203,12 @@ DEFS.c1481={name:'アルジェン・ゴルギーニ',civ:['光','自然'],cost:6
   async soulPreBreak(pi){const P=G.p[pi];if(!P.deck.length)return;const t=P.deck[P.deck.length-1];log('アルジェン・ゴルギーニ（超魂X）：山札の上を1枚見た');const v=await modeAsk(pi,`山札の上は『${nameOf(t)}』。どうしますか？`,[{label:'マナゾーンに置く',value:'m'},{label:'シールド化する',value:'s'},{label:'そのまま',value:'n'}],'m');if(v==='m')await manaTop(pi,1);else if(v==='s')await shieldTop(pi,1);}};
 /* RP2第1弾 共通処理 */
 {const _sb41=spellBanned;spellBanned=function(pi,sd){try{if(G&&G.p&&sd&&!(sd.civ||[]).includes('光')&&G.p[1-pi].bz.some(x=>D(x).oppNonLightLock&&!ignored(x)))return true;}catch(e){}return _sb41(pi,sd);};}
-{const _to41=targetOptions;targetOptions=function(pi,a){return _to41(pi,a).filter(o=>{const v=o.value;if(!v)return true;if(v.kind==='creature'&&v.c&&!ignored(v.c)&&(v.c.under||[]).some(u=>DEFS[u.id]&&DEFS[u.id].soulNoAtkLess)&&cc(a)!==INF&&cc(a)<cc(v.c))return false;if(v.kind!=='creature'&&G.p[1-pi].bz.some(x=>x.baruga29&&!ignored(x)&&pow(a)<pow(x)))return false;return true;});};}
+{const _to41=targetOptions;targetOptions=function(pi,a){return _to41(pi,a).filter(o=>{const v=o.value;if(!v)return true;if(v.kind==='creature'&&v.c&&!ignored(v.c)&&q29SU(v.c).some(u=>DEFS[u.id]&&DEFS[u.id].soulNoAtkLess)&&cc(a)!==INF&&cc(a)<cc(v.c))return false;if(v.kind!=='creature'&&G.p[1-pi].bz.some(x=>x.baruga29&&!ignored(x)&&pow(a)<pow(x)))return false;return true;});};}
 {const _st41=startTurn;startTurn=async function(pi){try{G.p[pi].bz.forEach(x=>{if(x.baruga29)x.baruga29=false;});}catch(e){}const r=await _st41.apply(this,arguments);try{const P=G.p[pi];if(!G.over&&P.mana.length>=8){for(const m of P.mana.filter(e=>DEFS[e.card.id].ryomaMana)){if(G.over||!P.mana.includes(m)||putBlocked(pi,m.card))continue;if(await askYN(pi,'RYOMA-死合乱闘103：マナゾーンから出しますか？',m.card,true))await putFrom(pi,m.card,'mana');}}}catch(e){console.error(e);}return r;};}
 {const _lb41=leaveBZ;leaveBZ=async function(pi,c,dest,o){try{const P=G.p[pi];if(c&&P&&P.bz.includes(c)&&!ignored(c)&&!(o&&o.noSave)){
   if(D(c).neo&&q29Cnt(c)>=3&&(c.under||[]).length&&pow(c)>0&&P.bz.some(x=>D(x).perfeKeep&&!ignored(x))){log(`PERFE910：『${nameOf(c)}』は離れない`);return false;}
-  if((c.under||[]).some(u=>DEFS[u.id]&&DEFS[u.id].soulShieldHand)&&c.fadio29!==G.turnNo&&P.shields.length&&!(o&&o.noSaver)&&await askYN(pi,`王座の精霊 ファディオアル（超魂X）：『${nameOf(c)}』が離れるかわりに、シールドを1つ手札に加えますか？`,c,true)){c.fadio29=G.turnNo;const s=await choose(pi,'手札に加えるシールド（S・トリガーは使えない）',P.shields,l=>l[0]);if(s){P.shields.splice(P.shields.indexOf(s),1);P.hand.push(plain(s));log(`『${nameOf(c)}』は離れるかわりに、シールドを1つ手札に加えた`);await shieldsGone(pi,[s]);render();return false;}}}}catch(e){console.error(e);}return _lb41.apply(this,arguments);};}
-{const _sp41=q29SoldierProt;q29SoldierProt=function(pi,x){try{if(x.owner!==pi&&!ignored(x)&&(x.under||[]).some(u=>DEFS[u.id]&&DEFS[u.id].soulHexLess)){let sc=null;if(G.spellBy===pi&&G.spellDefCur)sc=G.spellDefCur.cost;else if(G.curSrc&&G.curSrc.owner===pi)sc=cc(G.curSrc);if(sc!==null&&sc!==INF&&cc(x)!==INF&&sc<cc(x))return true;}}catch(e){}return _sp41(pi,x);};}
+  if(q29SU(c).some(u=>DEFS[u.id]&&DEFS[u.id].soulShieldHand)&&c.fadio29!==G.turnNo&&P.shields.length&&!(o&&o.noSaver)&&await askYN(pi,`王座の精霊 ファディオアル（超魂X）：『${nameOf(c)}』が離れるかわりに、シールドを1つ手札に加えますか？`,c,true)){c.fadio29=G.turnNo;const s=await choose(pi,'手札に加えるシールド（S・トリガーは使えない）',P.shields,l=>l[0]);if(s){P.shields.splice(P.shields.indexOf(s),1);P.hand.push(plain(s));log(`『${nameOf(c)}』は離れるかわりに、シールドを1つ手札に加えた`);await shieldsGone(pi,[s]);render();return false;}}}}catch(e){console.error(e);}return _lb41.apply(this,arguments);};}
+{const _sp41=q29SoldierProt;q29SoldierProt=function(pi,x){try{if(x.owner!==pi&&!ignored(x)&&q29SU(x).some(u=>DEFS[u.id]&&DEFS[u.id].soulHexLess)){let sc=null;if(G.spellBy===pi&&G.spellDefCur)sc=G.spellDefCur.cost;else if(G.curSrc&&G.curSrc.owner===pi)sc=cc(G.curSrc);if(sc!==null&&sc!==INF&&cc(x)!==INF&&sc<cc(x))return true;}}catch(e){}return _sp41(pi,x);};}
 
 /* ===== DM25-RP2（第2弾） ===== */
 DEFS.c1482={name:'深淵の洪怖 ソクトー＝ソレクトー',civ:['水','闇'],cost:2,power:1000,type:'c',race:['アビスロイヤル','フュージョナー'],kw:['gstrike','justDiver'],
@@ -12257,9 +12260,9 @@ DEFS.c1495={name:'観覧！ホールインランド・ヘラクレス',civ:['光
 /* RP2第2弾 共通処理 */
 {const _co42=costOf;costOf=function(pi,card,face,from,mod){let v=_co42.apply(this,arguments);try{if(v===INF||!G||!G.p)return v;const dd=defOf(card,face||'c');const P=G.p[pi];
   if(dd.type!=='c'&&G.p[1-pi].bz.some(x=>D(x).oppNCPlus&&!ignored(x)))v+=1;
-  if(dd.type==='c'&&dd.neo&&P.bz.some(x=>!ignored(x)&&(x.under||[]).some(u=>DEFS[u.id]&&DEFS[u.id].soulNeoRed)))v=Math.max(1,v-1);
+  if(dd.type==='c'&&dd.neo&&P.bz.some(x=>!ignored(x)&&q29SU(x).some(u=>DEFS[u.id]&&DEFS[u.id].soulNeoRed)))v=Math.max(1,v-1);
   if(dd.handPlus)v+=P.hand.filter(h=>h.uid!==card.uid).length;}catch(e){}return v;};}
-{const _ch42=chooseOpp;chooseOpp=async function(pi,title,f,cp,cancel){const r=await _ch42.apply(this,arguments);try{if(r&&r.owner!==undefined&&r.owner!==pi&&!ignored(r)&&G.p[r.owner].bz.includes(r)&&!G.over){for(const u of (r.under||[])){const ud=DEFS[u.id];if(ud&&ud.soulChosen&&!G.over)await ud.soulChosen(r.owner,r);}}}catch(e){console.error(e);}return r;};}
+{const _ch42=chooseOpp;chooseOpp=async function(pi,title,f,cp,cancel){const r=await _ch42.apply(this,arguments);try{if(r&&r.owner!==undefined&&r.owner!==pi&&!ignored(r)&&G.p[r.owner].bz.includes(r)&&!G.over){for(const u of q29SU(r)){const ud=DEFS[u.id];if(ud&&ud.soulChosen&&!G.over)await ud.soulChosen(r.owner,r);}}}catch(e){console.error(e);}return r;};}
 {const _el42=enterLock;enterLock=function(pi,card,o){try{if(G.p[1-pi].bz.some(x=>D(x).handOnly&&!ignored(x))&&!(o&&o.fromHand))return true;}catch(e){}return _el42.apply(this,arguments);};}
 
 /* ===== DM25-RP2（第3弾） ===== */
@@ -12442,7 +12445,304 @@ DEFS.c1547={name:'パクパク・ライフ',civ:['自然'],cost:3,type:'s',race:
 /* RP2第5弾 共通処理：バトルゾーンから墓地／超魂 攻撃の終わり */
 {const _lb45=leaveBZ;leaveBZ=async function(pi,c,dest,o){let ids=[];try{if(c&&!ignored(c))ids=[c,...(c.under||[])].filter(x=>DEFS[x.id]&&DEFS[x.id].onBzGrave).map(x=>x.uid);}catch(e){}const r=await _lb45.apply(this,arguments);
   try{if(ids.length&&!G.over){const P=G.p[pi];for(const u of ids){if(G.over)break;const g=P.grave.find(y=>y.uid===u);if(g){log(`『${nameOf(g)}』の能力（バトルゾーンから墓地に置かれた）`);await DEFS[g.id].onBzGrave(pi,g);}}}}catch(e){console.error(e);}return r;};}
-{const _at45=attack;attack=async function(ai,a,t){const r=await _at45.apply(this,arguments);try{if(!G.over&&G.p[ai].bz.includes(a)&&!ignored(a))for(const u of [...(a.under||[])]){if(G.over||!G.p[ai].bz.includes(a))break;const ud=DEFS[u.id];if(ud&&ud.soulAtkEnd)await ud.soulAtkEnd(ai,a);}}catch(e){console.error(e);}return r;};}
+{const _at45=attack;attack=async function(ai,a,t){const r=await _at45.apply(this,arguments);try{if(!G.over&&G.p[ai].bz.includes(a)&&!ignored(a))for(const u of [...q29SU(a)]){if(G.over||!G.p[ai].bz.includes(a))break;const ud=DEFS[u.id];if(ud&&ud.soulAtkEnd)await ud.soulAtkEnd(ai,a);}}catch(e){console.error(e);}return r;};}
+
+/* ===== DM25-RP1（第1弾） ===== */
+const q29NeoRed=n=>(pi,card)=>{if(!card)return 0;if(G.pendNeo===card.uid)return n;if(G.pendNeo==='no:'+card.uid)return 0;return evoPool(pi,card).length?n:0;};
+async function q29FromGrave(pi,f,title,may){const P=G.p[pi];const L=P.grave.filter(y=>DEFS[y.id].type==='c'&&!DEFS[y.id].evo&&f(y)&&!putBlocked(pi,y));if(!L.length)return null;const x=await choose(pi,title,L,bigPick,may!==false);if(x)await putFrom(pi,x,'grave');return x;}
+DEFS.c1548={name:'王闘竜皇 ボルシャック・ドラゴン',civ:['火','自然'],cost:6,power:6000,powTag:'+',type:'c',race:['アーマード・ドラゴン'],kw:['powered'],neo:{test:x=>q29N3(x,['火','自然']),label:'火または自然のクリーチャー1体',g:true},
+  powerPlus:c=>(G.p[c.owner]?G.p[c.owner].grave.filter(x=>civOf(x).includes('火')).length:0)*3000,
+  txt:['G-NEO進化：火または自然のクリーチャー1体の上に置いてもよい。（カードが下にあれば、NEO進化クリーチャーとして扱い、離れる時、かわりに下のカードすべてが離れる）','パワード・ブレイカー','このクリーチャーのパワーを、自分の墓地にある火のカード1枚につき+3000する。','このクリーチャーが出た時または攻撃する時、相手のクリーチャーを1体選んでもよい。その選んだクリーチャーとこのクリーチャーをバトルさせる。','このクリーチャーがバトルに勝った時、このクリーチャー以下のパワーを持つ火のクリーチャーを1体、自分のマナゾーンから出してもよい。'],
+  async onEnter(pi,c){await battleOpp(pi,c,'ボルシャック・ドラゴンとバトルさせる相手のクリーチャー（選ばなくてもよい）');},async onAttack(pi,c){await battleOpp(pi,c,'ボルシャック・ドラゴンとバトルさせる相手のクリーチャー（選ばなくてもよい）');},
+  async onMyBattleWin(pi,x,w){if(w!==x)return;const P=G.p[pi];const pw=pow(x);const L=P.mana.map(e=>e.card).filter(y=>DEFS[y.id].type==='c'&&!DEFS[y.id].evo&&civOf(y).includes('火')&&(DEFS[y.id].power||0)<=pw&&!putBlocked(pi,y));if(!L.length)return;const y=await choose(pi,'マナゾーンから出す火のクリーチャー（出さなくてもよい）',L,bigPick,true);if(y)await putFrom(pi,y,'mana');}};
+DEFS.c1549={name:'至高の魂 アビスベル＝ジャシン帝',civ:['水','闇','火'],cost:5,power:7000,type:'c',race:['アビスロイヤル'],kw:['blocker','wbreaker'],neo:{test:x=>q29N3(x,['水','闇','火']),label:'水、闇、または火のクリーチャー1体',g:true},
+  txt:['G-NEO進化：水、闇、または火のクリーチャー1体の上に置いてもよい。（カードが下にあれば、NEO進化クリーチャーとして扱い、離れる時、かわりに下のカードすべてが離れる）','ブロッカー','W・ブレイカー','このクリーチャーが出た時、カードを2枚引き、自分の手札を2枚捨てる。その後、コスト4以下のアビス・クリーチャーを1体、自分の墓地から出してもよい。','各ターン、はじめて自分の、進化クリーチャーまたはアビス・クリーチャーをタップした時、それをアンタップする。'],
+  async onEnter(pi){await draw(pi,2);if(G.over)return;await discardN(pi,2);if(G.over)return;await q29FromGrave(pi,y=>q29Abyss(y)&&cc(y)<=4,'墓地から出すコスト4以下のアビス・クリーチャー（出さなくてもよい）');},
+  async onMyTapped(pi,x,c){if(G.jsT29===G.turnNo+':'+pi)return;if(!(q29Evo(c)||D(c).evo||q29Abyss(c)))return;G.jsT29=G.turnNo+':'+pi;c.tapped=false;log(`至高の魂 アビスベル＝ジャシン帝：『${nameOf(c)}』をアンタップした`);render();}};
+DEFS.c1550={name:'大崩壊炉 マーダン＝ダイロウ',civ:['闇'],cost:7,power:7000,type:'c',race:['アビスロイヤル'],kw:['blocker','wbreaker'],neo:{test:x=>q29N3(x,['水','闇','火']),label:'水、闇、または火のクリーチャー1体'},
+  txt:['NEO進化：水、闇、または火のクリーチャー1体の上に置いてもよい。（カードが下にあれば、これをNEO進化クリーチャーとして扱う）','ブロッカー','W・ブレイカー','このクリーチャーが出た時、それが進化クリーチャーなら、相手は自身の進化ではないクリーチャーをすべて、好きな順序で山札の下に置く。','このクリーチャーが出た時、相手の進化ではないクリーチャーをすべて破壊する。'],
+  async onEnter(pi,c){const O=G.p[1-pi];const ne=x=>D(x).type==='c'&&!q29Evo(x)&&!D(x).evo;if(q29Evo(c)){for(const x of O.bz.filter(ne)){if(G.over)break;if(O.bz.includes(x))await toOwner(x,'deckBottom');}log('相手の進化ではないクリーチャーをすべて山札の下に置いた');}
+    for(const x of O.bz.filter(ne)){if(G.over)break;if(O.bz.includes(x))await destroy(1-pi,x);}}};
+DEFS.c1551={name:'十四番龍 アクロスラピュタズ Par青天井',civ:['自然'],cost:14,power:19000,type:'c',race:['ジャイアント・ドラゴン'],kw:['mach','qbreaker'],symp:pi=>G.p[1-pi].mana.length,
+  txt:['シンパシー：相手のマナゾーンにあるカード（このカードの実行コストを、相手のマナゾーンにあるカード1枚につき1少なくする。ただしコストは0以下にならない）','マッハファイター','Q・ブレイカー','このクリーチャーが攻撃する時、バトルゾーンにあるエレメントを1つと、その持ち主のマナゾーンにある、それよりコストが小さいエレメントを1つ選んでもよい。選ばれたエレメントの持ち主は、それらを入れ替える。'],
+  async onAttack(pi,c){const L=[...G.p[1-pi].bz.filter(x=>targetable(pi).includes(x)||D(x).type!=='c'),...G.p[pi].bz].filter(x=>G.p[x.owner].mana.some(e=>DEFS[e.card.id].type!=='s'&&cc(e.card)<cc(x)));if(!L.length)return;
+    const t=await choose(pi,'入れ替えるバトルゾーンのエレメント（選ばなくてもよい）',L,l=>{const o=l.filter(x=>x.owner!==pi);return o.length?strongPick(o):null;},true);if(!t)return;const q=t.owner;
+    const M=G.p[q].mana.map(e=>e.card).filter(y=>DEFS[y.id].type!=='s'&&cc(y)<cc(t)&&(q===pi||true));const m=await choose(pi,'入れ替えるマナゾーンのエレメント',M,l=>q===pi?bigPick(l):weakPick(l));if(!m)return;
+    log(`『${nameOf(t)}』と『${nameOf(m)}』を入れ替える`);await toOwner(t,'mana');if(G.over)return;if(G.p[q].mana.some(e=>e.card===m)&&!putBlocked(q,m))await putFrom(q,m,'mana');}};
+DEFS.c1552={name:'～邪眼帝～',civ:['光','水','闇'],cost:6,power:7500,type:'c',race:['ドラゴン・ゾンビ','ダークロード','スチーム・ナイト'],kw:['blocker','wbreaker'],neo:{test:x=>q29N3(x,['光','水','闇']),label:'光、水、または闇のクリーチャー1体',g:true},
+  txt:['G-NEO進化：光、水、または闇のクリーチャー1体の上に置いてもよい。（カードが下にあれば、NEO進化クリーチャーとして扱い、離れる時、かわりに下のカードすべてが離れる）','ブロッカー','W・ブレイカー','このクリーチャーが出た時、自分の山札の上から2枚を墓地に置く。その後、コスト5以下のクリーチャーを1体、自分の墓地から出してもよい。','自分のターンの終わりに、このクリーチャーがタップしていれば、自分の他のクリーチャーを1体、手札に戻してもよい。そうしたら、それと同じ名前のクリーチャーを1体、自分の手札から出してもよい。'],
+  async onEnter(pi){await mill(pi,2);if(!G.over)await q29FromGrave(pi,y=>cc(y)<=5,'墓地から出すコスト5以下のクリーチャー（出さなくてもよい）');},
+  async endFx(pi,c){if(!c.tapped)return;const P=G.p[pi];const L=P.bz.filter(x=>x!==c&&D(x).type==='c');if(!L.length)return;const x=await choose(pi,'～邪眼帝～：手札に戻す自分の他のクリーチャー（戻さなくてもよい）',L,l=>l.find(y=>D(y).onEnter&&!q29Evo(y))||null,true);if(!x)return;const nm=nameOf(x);await toOwner(x,'hand');if(G.over)return;const H=P.hand.filter(h=>DEFS[h.id].type==='c'&&DEFS[h.id].name===nm&&!putBlocked(pi,h));if(!H.length)return;const h=await choose(pi,`手札から出す『${nm}』（出さなくてもよい）`,H,l=>l[0],true);if(h)await putFrom(pi,h,'hand');}};
+DEFS.c1553={name:'竜社長 ゴルファウンデーション',civ:['光','水','自然'],cost:6,power:8500,type:'c',race:['ジャイアント・ドラゴン'],kw:['wbreaker'],neo:{test:x=>q29N3(x,['光','水','自然']),label:'光、水、または自然のクリーチャー1体',g:true},
+  txt:['G-NEO進化：光、水、または自然のクリーチャー1体の上に置いてもよい。（カードが下にあれば、NEO進化クリーチャーとして扱い、離れる時、かわりに下のカードすべてが離れる）','W・ブレイカー','このクリーチャーが出た時、カードを3枚まで引く。','このクリーチャーが攻撃する時、光と水と自然の、コスト5以下のクリーチャーを最大1体ずつ、自分の手札から出してもよい。'],
+  async onEnter(pi){const P=G.p[pi];const v=await modeAsk(pi,'竜社長 ゴルファウンデーション：何枚引きますか？',[0,1,2,3].map(n=>({label:n+'枚',value:n})),P.deck.length>8?3:Math.max(0,Math.min(3,P.deck.length-3)));if(v)await draw(pi,v);},
+  async onAttack(pi){const P=G.p[pi];for(const cv of ['光','水','自然']){if(G.over)break;const L=P.hand.filter(h=>DEFS[h.id].type==='c'&&!DEFS[h.id].evo&&civOf(h).includes(cv)&&cc(h)<=5&&!putBlocked(pi,h));if(!L.length)continue;const h=await choose(pi,`手札から出す${cv}のコスト5以下のクリーチャー（出さなくてもよい）`,L,bigPick,true);if(h)await putFrom(pi,h,'hand');}}};
+DEFS.c1554={name:'暴覇斬空SHIDEN-410',civ:['光','火','自然'],cost:3,power:4000,powTag:'+',type:'c',race:['アーマード・ドラゴン','テクノ・サムライ'],kw:['powered'],neo:{test:x=>q29N3(x,['光','火','自然']),label:'光、火、または自然のクリーチャー1体',g:true},
+  powerPlus:c=>(c.under||[]).length*2000,
+  txt:['G-NEO進化：光、火、または自然のクリーチャー1体の上に置いてもよい。（カードが下にあれば、NEO進化クリーチャーとして扱い、離れる時、かわりに下のカードすべてが離れる）','パワード・ブレイカー','このクリーチャーの下にあるカード1枚につき、このクリーチャーのパワーを+2000する。','このクリーチャーが攻撃する時、自分の山札の上から2枚を表向きにし、このクリーチャーの下に置いてもよい。'],
+  async onAttack(pi,c){const P=G.p[pi];if(!P.deck.length||!await askYN(pi,'SHIDEN-410：山札の上から2枚をこのクリーチャーの下に置きますか？',c,P.deck.length>6))return;const L=topN(pi,2);c.under=c.under||[];for(const x of L){c.under.push(plain(x));log(`『${nameOf(x)}』を表向きにして下に置いた`);}render();}};
+DEFS.c1555={name:'堕チシ八叉ノ蛇神',civ:['闇','火','自然'],cost:4,power:6000,type:'c',race:['デーモン・コマンド','アビスロイヤル'],kw:['mach','wbreaker'],neo:{test:x=>q29N3(x,['闇','火','自然']),label:'闇、火、または自然のクリーチャー1体',g:true},
+  txt:['G-NEO進化：闇、火、または自然のクリーチャー1体の上に置いてもよい。（カードが下にあれば、NEO進化クリーチャーとして扱い、離れる時、かわりに下のカードすべてが離れる）','マッハファイター','W・ブレイカー','自分のクリーチャーが出たターンに攻撃する時、次のうちいずれか1つを選ぶ。','▶相手の手札を1枚見ないで選び、捨てさせる。','▶このクリーチャーは相手のシールドを1つブレイクする。'],
+  async onMyAttack(pi,x,a){if(a.et!==G.turnNo)return;const O=G.p[1-pi];const v=await modeAsk(pi,'堕チシ八叉ノ蛇神：どちらを選びますか？',[{label:'相手の手札を1枚見ないで捨てさせる',value:'d'},{label:'このクリーチャーが相手のシールドを1つブレイクする',value:'b'}],O.hand.length?'d':'b');if(v==='d')await blindDiscard(pi,1);else if(O.shields.length&&G.p[pi].bz.includes(x))await breakSome(pi,1-pi,x,1);}};
+DEFS.c1556={name:'回転の精霊ナイッショエル',civ:['光'],cost:6,power:7500,type:'c',race:['ジャイアント・エンジェル・コマンド'],kw:['wbreaker'],evoShieldSave:true,neo:{test:x=>q29N3(x,['光','水','自然']),label:'光、水、または自然のクリーチャー1体'},costRed:q29NeoRed(2),
+  txt:['NEO進化：光、水、または自然のクリーチャー1体の上に置いてもよい。（カードが下にあれば、これをNEO進化クリーチャーとして扱う）','NEO進化クリーチャーとして召喚するなら、このクリーチャーの召喚コストを2少なくする。','W・ブレイカー','このクリーチャーが出た時、相手のクリーチャーをすべてタップする。次の相手のターンのはじめに、それらはアンタップしない。','自分の進化クリーチャーが破壊される時、墓地に置くかわりにシールド化してもよい。'],
+  async onEnter(pi){for(const x of G.p[1-pi].bz){if(D(x).type!=='c')continue;x.tapped=true;x.skipUntap=true;}log('相手のクリーチャーをすべてタップした（次の相手のターンのはじめにアンタップしない）');render();}};
+DEFS.c1557={name:'～啓示ある天騎士～',civ:['光'],cost:4,power:4500,type:'c',race:['アポロニア・ドラゴン','スチーム・ナイト','フュージョナー'],kw:['blocker'],soulShieldST:true,
+  txt:['ブロッカー','このクリーチャーが出た時、自分の山札の上から1枚をシールド化してもよい。','超魂X（これがクリーチャーの下にあれば、そのクリーチャーにも以下の能力を与える）','▶自分のシールドゾーンにあるNEOクリーチャーと進化クリーチャーすべてに「S・トリガー」を与える。'],
+  async onEnter(pi){if(G.p[pi].deck.length&&await askYN(pi,'～啓示ある天騎士～：山札の上から1枚をシールド化しますか？',null,true))await shieldTop(pi,1);}};
+DEFS.c1558={name:'～鉄装の氷騎士～',civ:['水'],cost:2,power:1000,powTag:'+',type:'c',race:['サイバーロード','スチーム・ナイト'],kw:['powered'],neo:{test:x=>q29N3(x,['光','水','闇']),label:'光、水、または闇のクリーチャー1体'},
+  powerPlus:c=>q29Evo(c)&&G.p[c.owner]?G.p[c.owner].hand.length*1000:0,
+  txt:['NEO進化：光、水、または闇のクリーチャー1体の上に置いてもよい。（カードが下にあれば、これをNEO進化クリーチャーとして扱う）','パワード・ブレイカー','これが進化クリーチャーなら、自分の手札1枚につき、このクリーチャーのパワーを+1000する。','このクリーチャーが攻撃する時、カードを2枚引いてもよい。'],
+  async onAttack(pi){if(G.p[pi].deck.length>2&&await askYN(pi,'～鉄装の氷騎士～：カードを2枚引きますか？',null,true))await draw(pi,2);}};
+DEFS.c1559={name:'～歴史ある王騎士～',civ:['水'],cost:3,power:3000,type:'c',race:['グランド・デビル','スチーム・ナイト','フュージョナー'],
+  txt:['このクリーチャーが出た時、カードを1枚引いてもよい。','このクリーチャーが破壊される時、墓地に置くかわりに手札に戻す。','超魂X（これがクリーチャーの下にあれば、そのクリーチャーにも以下の能力を与える）','▶このクリーチャーが攻撃する時、このクリーチャーの「このクリーチャーが出た時」で始まる能力を1つ使ってもよい。'],
+  async onEnter(pi){if(G.p[pi].deck.length&&await askYN(pi,'～歴史ある王騎士～：カードを1枚引きますか？',null,true))await draw(pi,1);},
+  async selfSave(pi,c,dest,o){if(dest!=='grave'||!o||!o.destroy)return false;log('～歴史ある王騎士～は破壊されるかわりに手札に戻る');await leaveBZ(pi,c,'hand',{noSave:true});return true;},
+  async soulAttack(pi,a){const d=D(a);if(!d.onEnter||ignored(a))return;if(!await askYN(pi,`～歴史ある王騎士～（超魂X）：『${nameOf(a)}』の「出た時」の能力を使いますか？`,a,true))return;await d.onEnter(pi,a);}};
+DEFS.c1560={name:'深淵の怒貫 ファウン＝テイン',civ:['闇'],cost:6,power:6000,type:'c',race:['アビスロイヤル'],kw:['wbreaker'],neo:{test:x=>q29N3(x,['水','闇','火']),label:'水、闇、または火のクリーチャー1体'},costRed:q29NeoRed(3),
+  txt:['NEO進化：水、闇、または火のクリーチャー1体の上に置いてもよい。（カードが下にあれば、これをNEO進化クリーチャーとして扱う）','NEO進化クリーチャーとして召喚するなら、このクリーチャーの召喚コストを3少なくする。','W・ブレイカー','このクリーチャーが攻撃する時、自分の山札の上から2枚を墓地に置く。こうして墓地に置いたアビス・カード1枚につき、相手は自身の手札を1枚選び、捨てる。','このクリーチャーが破壊された時、コスト5以下のクリーチャーを1体、自分の墓地から出す。'],
+  async onAttack(pi){const P=G.p[pi];const L=P.deck.slice(-2);await mill(pi,2);const n=L.filter(x=>P.grave.some(g=>g.uid===x.uid)&&q29Abyss(x)).length;const O=G.p[1-pi];for(let k=0;k<n;k++){if(G.over||!O.hand.length)break;const h=await choose(1-pi,'捨てる自分の手札',O.hand,cpuDiscardPick);if(h){G.discardBy=pi;try{await discardCard(1-pi,h);}finally{G.discardBy=null;}}}},
+  async onDestroyed(pi){await q29FromGrave(pi,y=>cc(y)<=5,'墓地から出すコスト5以下のクリーチャー',false);}};
+DEFS.c1561={name:'悪魔神フレアスポーン',civ:['火'],cost:6,power:6000,type:'c',race:['デーモン・コマンド'],kw:['wbreaker'],neo:{test:x=>q29N3(x,['闇','火','自然']),label:'闇、火、または自然のクリーチャー1体'},costRed:q29NeoRed(2),
+  txt:['NEO進化：闇、火、または自然のクリーチャー1体の上に置いてもよい。（カードが下にあれば、これをNEO進化クリーチャーとして扱う）','NEO進化クリーチャーとして召喚するなら、このクリーチャーの召喚コストを2少なくする。','W・ブレイカー','このクリーチャーが出た時、自分の手札を1枚捨て、その後、自分の山札の上から2枚を表向きにする。こうして表向きにしたカードがすべてクリーチャーで、コストの合計がその捨てたカードのコスト以下なら、表向きにした2体を出す。そうでなければ、表向きにした2枚を手札に加える。'],
+  async onEnter(pi){const P=G.p[pi];let dc=-1;if(P.hand.length){const h=await choose(pi,'捨てる手札',P.hand,l=>l.slice().sort((a,b)=>cc(b)-cc(a))[0]);if(h){dc=cc(h);await discardCard(pi,h);}}if(G.over)return;const L=topN(pi,2);if(!L.length)return;log('表向きにした：'+L.map(x=>`『${nameOf(x)}』`).join('、'));
+    const sum=L.reduce((s,x)=>s+cc(x),0);if(dc>=0&&L.every(x=>DEFS[x.id].type==='c'&&!DEFS[x.id].evo)&&sum<=dc){for(const x of L){if(G.over)break;P.hand.push(plain(x));const h=P.hand[P.hand.length-1];if(!putBlocked(pi,h))await putFrom(pi,h,'hand');}}else{for(const x of L)P.hand.push(plain(x));log('表向きにした2枚を手札に加えた');}render();}};
+DEFS.c1562={name:'粋と雨衣 ケローラ',civ:['火'],cost:5,power:7000,type:'c',race:['マジック・アウトレイジ'],kw:['sa','wbreaker'],
+  txt:['スピードアタッカー','W・ブレイカー','このクリーチャーが出た時、または自分の手札から捨てられた時、自分のマナゾーンに火文明があれば、相手のパワー3000以下のクリーチャーを1体選び、破壊する。','このクリーチャーが攻撃する時、自分の手札を1枚捨ててもよい。そうしたら、カードを2枚引く。'],
+  async onEnter(pi){if(!G.p[pi].mana.some(e=>civOf(e.card).includes('火')))return;const t=await chooseOpp(pi,'破壊する相手のパワー3000以下のクリーチャー',x=>pow(x)<=3000);if(t)await destroy(1-pi,t);},
+  async onSelfDiscarded(pi){await DEFS.c1562.onEnter(pi);},
+  async onAttack(pi){const P=G.p[pi];if(!P.hand.length)return;const h=await choose(pi,'捨てる手札（捨てなくてもよい）',P.hand,cpuDiscardPick,true);if(!h)return;await discardCard(pi,h);if(!G.over)await draw(pi,2);}};
+DEFS.c1563={name:'KENJI-番練羅999',civ:['自然'],cost:6,power:11000,type:'c',race:['ドリームメイト','テクノ・サムライ'],kw:['mach','wbreaker'],anyGuard:true,neo:{test:x=>q29N3(x,['光','火','自然']),label:'光、火、または自然のクリーチャー1体'},costRed:q29NeoRed(2),
+  txt:['NEO進化：光、火、または自然のクリーチャー1体の上に置いてもよい。（カードが下にあれば、これをNEO進化クリーチャーとして扱う）','NEO進化クリーチャーとして召喚するなら、このクリーチャーの召喚コストを2少なくする。','マッハファイター','W・ブレイカー','自分の他のクリーチャーがバトルする時、かわりにこのクリーチャーにバトルさせてもよい。']};
+
+/* ===== DM25-RP1（第2弾） ===== */
+DEFS.c1564={name:'咎十字YUNAGI-10',civ:['自然'],cost:4,power:4000,powTag:'+',type:'c',race:['スノーフェアリー','テクノ・サムライ','フュージョナー'],kw:['mach'],
+  txt:['マッハファイター','このクリーチャーが出た時、自分の山札の上から1枚をマナゾーンに置いてもよい。','超魂X（これがクリーチャーの下にあれば、そのクリーチャーにも以下の能力を与える）','▶このクリーチャーが攻撃する時、このターン、自分のクリーチャーすべてのパワーを+4000し、「パワード・ブレイカー」を与える。'],
+  async onEnter(pi){if(G.p[pi].deck.length&&await askYN(pi,'咎十字YUNAGI-10：山札の上から1枚をマナゾーンに置きますか？',null,true))await manaTop(pi,1);},
+  async soulAttack(pi){for(const x of G.p[pi].bz){if(D(x).type!=='c')continue;await powMod(x,4000);x.gk=x.gk||[];x.gk.push('powered');}log('このターン、自分のクリーチャーすべてのパワーを+4000し、「パワード・ブレイカー」を与えた');render();}};
+DEFS.c1565={name:'R・R・R',civ:['光','水','自然'],cost:6,type:'s',race:[],st:true,
+  txt:['S・トリガー','次のうちいずれか1つを選ぶ。','▶相手のアンタップしているクリーチャーをすべて、持ち主の手札に戻す。','▶自分の山札の上から1枚をシールド化する。その後、自分のシールドが2つ以下なら、自分の山札の上からもう1枚シールド化する。','▶相手のタップしているクリーチャーをすべて、持ち主のマナゾーンに置く。'],
+  async onCast(pi){const O=G.p[1-pi];const un=O.bz.filter(x=>D(x).type==='c'&&!x.tapped).length,tp=O.bz.filter(x=>D(x).type==='c'&&x.tapped).length;
+    const v=await modeAsk(pi,'R・R・R：どれを選びますか？',[{label:'相手のアンタップしているクリーチャーをすべて手札に戻す',value:'u'},{label:'山札の上から1枚をシールド化（シールド2つ以下ならもう1枚）',value:'s'},{label:'相手のタップしているクリーチャーをすべてマナゾーンに置く',value:'t'}],tp>=un&&tp>0?'t':(un>0?'u':'s'));
+    if(v==='u'){for(const x of O.bz.filter(y=>D(y).type==='c'&&!y.tapped)){if(G.over)break;if(O.bz.includes(x))await toOwner(x,'hand');}}
+    else if(v==='t'){for(const x of O.bz.filter(y=>D(y).type==='c'&&y.tapped)){if(G.over)break;if(O.bz.includes(x))await toOwner(x,'mana');}}
+    else{await shieldTop(pi,1);if(G.p[pi].shields.length<=2)await shieldTop(pi,1);}}};
+DEFS.c1566={name:'ドラン・ゴルギーニ Jr.',civ:['光'],cost:5,power:6500,type:'c',race:['メカ・デル・ディネロ','スーパーカー・ドラゴン'],kw:['blocker','wbreaker'],neo:{test:x=>q29N3(x,['光','水','自然']),label:'光、水、または自然のクリーチャー1体',g:true},
+  txt:['G-NEO進化：光、水、または自然のクリーチャー1体の上に置いてもよい。（カードが下にあれば、NEO進化クリーチャーとして扱い、離れる時、かわりに下のカードすべてが離れる）','ブロッカー','W・ブレイカー','各ターンの終わりに、自分の進化クリーチャーをすべてアンタップする。','相手のクリーチャーが召喚以外の方法で出た時、それを持ち主の山札の下に置く。'],
+  async endFx(pi){await DEFS.c1566.anyEnd(pi);},async oppEndFx(pi){await DEFS.c1566.anyEnd(pi);},
+  async anyEnd(pi){let n=0;for(const x of G.p[pi].bz){if(D(x).type==='c'&&(q29Evo(x)||D(x).evo)&&x.tapped){x.tapped=false;n++;}}if(n){log(`ドラン・ゴルギーニ Jr.：自分の進化クリーチャー${n}体をアンタップした`);render();}},
+  async onOppEnter(pi,self,x,ctx){if(ctx&&ctx.summon)return;if(D(x).type!=='c'||!G.p[1-pi].bz.includes(x))return;log(`ドラン・ゴルギーニ Jr.：召喚以外で出た『${nameOf(x)}』を山札の下に置く`);await toOwner(x,'deckBottom');}};
+DEFS.c1567={name:'純粋ZARU-36',civ:['光'],cost:5,power:4500,type:'c',race:['シャイン・モンスター','テクノ・サムライ','フュージョナー'],st:true,
+  txt:['S・トリガー','このクリーチャーが出た時、相手のクリーチャーを2体まで選び、タップする。','超魂X（これがクリーチャーの下にあれば、そのクリーチャーにも以下の能力を与える）','▶このクリーチャーが攻撃する時、相手のクリーチャーを1体選び、タップする。次の相手のターンのはじめに、そのクリーチャーはアンタップしない。'],
+  async onEnter(pi){await tapOpp(pi,2);},async soulAttack(pi){if(targetable(pi).length)await tapOpp(pi,1,true);}};
+DEFS.c1568={name:'～蒸動砲台～',civ:['水'],cost:5,power:6000,type:'c',race:['グランド・デビル','スチーム・ナイト'],kw:['wbreaker'],neo:{test:x=>q29N3(x,['光','水','闇']),label:'光、水、または闇のクリーチャー1体',g:true},
+  txt:['G-NEO進化：光、水、または闇のクリーチャー1体の上に置いてもよい。（カードが下にあれば、NEO進化クリーチャーとして扱い、離れる時、かわりに下のカードすべてが離れる）','W・ブレイカー','このクリーチャーが出た時、相手のクリーチャーを2体まで選び、持ち主の手札に戻す。','相手のクリーチャーが出た時、自分はカードを1枚引いてもよい。'],
+  async onEnter(pi){const L=await chooseUpTo(pi,'持ち主の手札に戻す相手のクリーチャー（2体まで）',targetable(pi),2);for(const x of L){if(G.over)break;if(G.p[1-pi].bz.includes(x))await toOwner(x,'hand');}},
+  async onOppEnter(pi,self,x){if(D(x).type!=='c'||!G.p[pi].deck.length)return;if(await askYN(pi,'～蒸動砲台～：カードを1枚引きますか？',self,G.p[pi].deck.length>8))await draw(pi,1);}};
+DEFS.c1569={name:'トルネド＝ネード',civ:['水'],cost:4,power:2000,type:'c',race:['アズールアビス','フュージョナー'],st:true,soulSpellHex:true,
+  txt:['S・トリガー','このクリーチャーが出た時、カードを1枚引き、自分の手札を1枚捨てる。その後、相手のクリーチャーを1体選び、持ち主の手札に戻してもよい。','超魂X（これがクリーチャーの下にあれば、そのクリーチャーにも以下の能力を与える）','▶相手は呪文によってこのクリーチャーを選べない。'],
+  async onEnter(pi){await draw(pi,1);if(G.over)return;await discardN(pi,1);if(G.over)return;const t=await chooseOpp(pi,'持ち主の手札に戻す相手のクリーチャー（戻さなくてもよい）',null,null,true);if(t)await toOwner(t,'hand');}};
+DEFS.c1570={name:'トートロット＝シャルロット',civ:['闇'],cost:5,power:7000,type:'c',race:['アビスロイヤル'],kw:['wbreaker'],neo:{test:x=>q29N3(x,['水','闇','火']),label:'水、闇、または火のクリーチャー1体',g:true},
+  oppEnterTappedIf:(x,card)=>(DEFS[card.id].power||0)<pow(x),
+  txt:['G-NEO進化：水、闇、または火のクリーチャー1体の上に置いてもよい。（カードが下にあれば、NEO進化クリーチャーとして扱い、離れる時、かわりに下のカードすべてが離れる）','W・ブレイカー','このクリーチャーが出た時、このクリーチャーよりパワーが小さい相手のクリーチャーを1体選び、破壊する。','このクリーチャーよりパワーが小さい相手のクリーチャーはタップして出る。'],
+  async onEnter(pi,c){const t=await chooseOpp(pi,'破壊する、このクリーチャーよりパワーが小さい相手のクリーチャー',x=>cmp(pow(x),pow(c))<0);if(t)await destroy(1-pi,t);}};
+DEFS.c1571={name:'魔誕の穿将ベリュガデス',civ:['闇'],cost:4,power:3000,type:'c',race:['デーモン・コマンド','フュージョナー'],st:true,
+  txt:['S・トリガー','このクリーチャーが出た時、相手のアンタップしているクリーチャーを1体選び、破壊する。','超魂X（これがクリーチャーの下にあれば、そのクリーチャーにも以下の能力を与える）','▶このクリーチャーが攻撃する時、相手の手札を1枚見ないで選び、捨てさせる。'],
+  async onEnter(pi){const t=await chooseOpp(pi,'破壊する相手のアンタップしているクリーチャー',x=>!x.tapped);if(t)await destroy(1-pi,t);},async soulAttack(pi){await blindDiscard(pi,1);}};
+DEFS.c1572={name:'至高の邪騎 スベルニル',civ:['闇'],cost:4,power:4000,type:'c',race:['アビスロイヤル'],kw:['gstrike'],
+  txt:['G・ストライク（このカードを自分のシールドゾーンから手札に加える時、表向きにし、相手のクリーチャーを1体選んでもよい。このターン、そのクリーチャーは攻撃できない）','このクリーチャーが出た時、このクリーチャーから進化できるコスト5以下の、NEOクリーチャーまたは進化クリーチャーを1体、自分の墓地からこのクリーチャーの上に置いてもよい。'],
+  async onEnter(pi,c){const P=G.p[pi];const L=P.grave.filter(y=>{const d=DEFS[y.id];if(d.type!=='c'||cc(y)>5)return false;if(d.neo)return !!d.neo.test(c);if(d.evo&&typeof d.evo.test==='function')return !!d.evo.test(c);return false;});if(!L.length)return;const x=await choose(pi,'墓地からこのクリーチャーの上に置くNEO／進化クリーチャー（置かなくてもよい）',L,bigPick,true);if(!x||!P.bz.includes(c))return;zoneRemove(pi,x,'grave');await evolveInto(pi,plain(x),[c],{summon:false});}};
+DEFS.c1573={name:'魔誕音像スカルテット',civ:['火'],cost:2,power:2000,type:'c',race:['ガーゴイル'],kw:['gstrike'],neo:{test:x=>q29N3(x,['闇','火','自然']),label:'闇、火、または自然のクリーチャー1体',g:true},
+  txt:['G・ストライク（このカードを自分のシールドゾーンから手札に加える時、表向きにし、相手のクリーチャーを1体選んでもよい。このターン、そのクリーチャーは攻撃できない）','G-NEO進化：闇、火、または自然のクリーチャー1体の上に置いてもよい。（カードが下にあれば、NEO進化クリーチャーとして扱い、離れる時、かわりに下のカードすべてが離れる）','相手のクリーチャーが召喚以外の方法で出た時、そのクリーチャーを破壊する。'],
+  async onOppEnter(pi,self,x,ctx){if(ctx&&ctx.summon)return;if(D(x).type!=='c'||!G.p[1-pi].bz.includes(x))return;log(`魔誕音像スカルテット：召喚以外で出た『${nameOf(x)}』を破壊する`);await destroy(1-pi,x);}};
+DEFS.c1574={name:'ヴォルカ＝グルーカ',civ:['火'],cost:4,power:3000,powTag:'+',type:'c',race:['ルージュアビス','フュージョナー'],st:true,
+  soulPowF:c=>G.battling&&G.battling.includes(c)?5000:0,
+  txt:['S・トリガー','このクリーチャーが出た時、相手のクリーチャーを1体選んでもよい。その選んだクリーチャーとこのクリーチャーをバトルさせる。','超魂X（これがクリーチャーの下にあれば、そのクリーチャーにも以下の能力を与える）','▶バトル中、このクリーチャーのパワーを+5000する。'],
+  async onEnter(pi,c){await battleOpp(pi,c,'ヴォルカ＝グルーカとバトルさせる相手のクリーチャー（選ばなくてもよい）');}};
+DEFS.c1575={name:'死罪非HARUSA-863',civ:['自然'],cost:5,power:9000,type:'c',race:['ジャイアント','テクノ・サムライ'],kw:['wbreaker'],mustAtkMe:true,neo:{test:x=>q29N3(x,['光','火','自然']),label:'光、火、または自然のクリーチャー1体',g:true},
+  txt:['G-NEO進化：光、火、または自然のクリーチャー1体の上に置いてもよい。（カードが下にあれば、NEO進化クリーチャーとして扱い、離れる時、かわりに下のカードすべてが離れる）','W・ブレイカー','このクリーチャーが出た時、クリーチャーを1体選び、持ち主のマナゾーンに置いてもよい。','相手のクリーチャーが攻撃する時、可能ならこのクリーチャーを攻撃する。'],
+  async onEnter(pi,c){const L=[...targetable(pi),...G.p[pi].bz.filter(x=>D(x).type==='c')];const t=await choose(pi,'持ち主のマナゾーンに置くクリーチャー（置かなくてもよい）',L,l=>{const o=l.filter(x=>x.owner!==pi);return o.length?strongPick(o):null;},true);if(t)await toOwner(t,'mana');}};
+DEFS.c1576={name:'ソウルスカーレット アカネ',civ:['自然'],cost:5,power:5000,type:'c',race:['ジャイアント・スノーフェアリー','フュージョナー'],st:true,soulGyaia:true,
+  txt:['S・トリガー','このクリーチャーが出た時、相手のエレメントを1つ選び、持ち主のマナゾーンに置く。','超魂X（これがクリーチャーの下にあれば、そのクリーチャーにも以下の能力を与える）','▶自分のターンに一度、クリーチャーを1体、自分のマナゾーンから召喚してもよい。'],
+  async onEnter(pi){const t=await chooseOppElem(pi,'持ち主のマナゾーンに置く相手のエレメント');if(t)await toOwner(t,'mana');}};
+DEFS.c1577={name:'～不死の黄昏司祭～',civ:['光','水','闇'],cost:4,power:4000,type:'c',race:['エンジェル・コマンド','ドラゴン・ゾンビ','スチーム・ナイト'],
+  txt:['このクリーチャーが出た時、相手のエレメントを1つ選び、持ち主の手札に戻す。その後、相手の手札を1枚見ないで選び、捨てさせる。','相手が自身の手札を1枚捨てた時、相手のクリーチャーを1体選び、タップする。次の相手のターンのはじめに、そのクリーチャーはアンタップしない。'],
+  async onEnter(pi){const t=await chooseOppElem(pi,'持ち主の手札に戻す相手のエレメント');if(t)await toOwner(t,'hand');if(!G.over)await blindDiscard(pi,1);},
+  async onAnyDiscard(q,c,who){if(who!==1-q||!targetable(q).length)return;await tapOpp(q,1,true);}};
+DEFS.c1578={name:"名俳句楽 Drache der'Zen",civ:['光','水','自然'],cost:3,power:3500,type:'c',race:['マジック・コマンド・ドラゴン'],neo:{test:x=>q29N3(x,['光','水','自然']),label:'光、水、または自然のクリーチャー1体'},
+  txt:['NEO進化：光、水、または自然のクリーチャー1体の上に置いてもよい。（カードが下にあれば、これをNEO進化クリーチャーとして扱う）','このクリーチャーが攻撃する時、自分の山札の上から3枚を見てもよい。そうしたら、そのうちの1枚をマナゾーンに置き、1枚を手札に加え、残りの1枚をシールド化する。'],
+  async onAttack(pi){const P=G.p[pi];if(P.deck.length<1||!await askYN(pi,"Drache der'Zen：山札の上から3枚を見ますか？",null,true))return;let L=lookN(pi,3);if(!L.length)return;
+    const m=await choose(pi,'マナゾーンに置くカード',L,l=>l[0]);L=L.filter(x=>x!==m);await putMana(pi,m);if(!L.length)return render();
+    const h=L.length>1?await choose(pi,'手札に加えるカード（残りはシールド化）',L,bigPick):L[0];L=L.filter(x=>x!==h);P.hand.push(plain(h));log('1枚を手札に加えた');for(const s of L){await addShield(pi,plain(s));log('1枚をシールド化した');}render();}};
+DEFS.c1579={name:'201式-銅鑼GOON',civ:['光','火','自然'],cost:3,power:3000,type:'c',race:['ティラノ・ドレイク','テクノ・サムライ'],kw:['blocker'],
+  txt:['ブロッカー','このクリーチャーが出た時、自分の山札の上から2枚をタップしてマナゾーンに置く。その後、カードを1枚、自分のマナゾーンから山札の上に置く。'],
+  async onEnter(pi){const P=G.p[pi];const L=topN(pi,2);for(const x of L)await putMana(pi,x,true);log(`山札の上から${L.length}枚をタップしてマナゾーンに置いた`);if(!P.mana.length)return render();const m=await choose(pi,'山札の上に置くマナゾーンのカード',P.mana.map(e=>e.card),l=>l.slice().sort((a,b)=>cc(b)-cc(a))[0]);if(m){P.mana.splice(P.mana.findIndex(e=>e.card===m),1);P.deck.push(plain(m));log(`『${nameOf(m)}』をマナゾーンから山札の上に置いた`);}render();}};
+/* RP1第2弾 共通処理 */
+{const _sp46=q29SoldierProt;q29SoldierProt=function(pi,x){try{if(G.spellBy===pi&&q29SU(x).some(u=>DEFS[u.id]&&DEFS[u.id].soulSpellHex)&&!ignored(x))return true;}catch(e){}return _sp46.apply(this,arguments);};}
+
+/* ===== DM25-RP1（第3弾） ===== */
+const q29EvoSrcFx=(id)=>({async onEnter(pi,c){if(q29Evo(c))await DEFS[id].onBecomeSrc(pi,c);}});
+DEFS.c1580={name:'シャワ＝アガール',civ:['水','闇','火'],cost:3,power:4000,type:'c',race:['アビスロイヤル'],kw:['justDiver'],
+  txt:['ジャストダイバー（このクリーチャーが出た時、次の自分のターンのはじめまで、このクリーチャーは相手に選ばれず、攻撃されない）','このクリーチャーが出た時、各プレイヤーは、自身の手札を1枚選び、捨てる。その後、自分はカードを2枚引く。'],
+  async onEnter(pi){for(const q of [pi,1-pi]){if(G.over)return;const P=G.p[q];if(!P.hand.length)continue;const h=await choose(q,'捨てる自分の手札',P.hand,cpuDiscardPick);if(h){G.discardBy=q===pi?null:pi;try{await discardCard(q,h);}finally{G.discardBy=null;}}}if(!G.over)await draw(pi,2);}};
+DEFS.c1581={name:'無敵魔誕カースペイン',civ:['闇','火','自然'],cost:3,power:3000,type:'c',race:['デーモン・コマンド','ジャイアント'],kw:['sa','mach','slayer'],
+  txt:['スピードアタッカー','マッハファイター（このクリーチャーは、出たターンの間、タップまたはアンタップしているクリーチャーを攻撃できる）','スレイヤー（このクリーチャーがバトルする時、バトルの後、相手クリーチャーを破壊する）','このクリーチャーが破壊された時、自分の山札の上から1枚をマナゾーンに置いてもよい。'],
+  async onDestroyed(pi){if(G.p[pi].deck.length&&await askYN(pi,'無敵魔誕カースペイン：山札の上から1枚をマナゾーンに置きますか？',null,true))await manaTop(pi,1);}};
+DEFS.c1582={name:'シャドウ・ゴルギーニ Jr.',civ:['光'],cost:5,power:8000,type:'c',race:['メカ・デル・ディネロ','スーパーカー・ドラゴン'],kw:['blocker','wbreaker'],neo:{test:x=>q29N3(x,['光','水','自然']),label:'光、水、または自然のクリーチャー1体'},
+  txt:['NEO進化：光、水、または自然のクリーチャー1体の上に置いてもよい。（カードが下にあれば、これをNEO進化クリーチャーとして扱う）','ブロッカー','W・ブレイカー','このクリーチャーが出た時またはタップした時、カードを1枚引く。'],
+  async onEnter(pi){await draw(pi,1);},async onTapped(pi){await draw(pi,1);}};
+DEFS.c1583={name:'笑栄の妖精',civ:['光'],cost:3,power:3000,type:'c',race:['ジャイアント・スノーフェアリー'],st:true,neo:{test:x=>q29N3(x,['光','水','自然']),label:'光、水、または自然のクリーチャー1体'},
+  txt:['S・トリガー（このカードをシールドゾーンから手札に加える時、コストを支払わずにすぐ実行してもよい）','NEO進化：光、水、または自然のクリーチャー1体の上に置いてもよい。（カードが下にあれば、これをNEO進化クリーチャーとして扱う）','このクリーチャーが、進化して出た時、または進化元になる時、自分の山札の上から1枚をシールド化してもよい。'],
+  ...q29EvoSrcFx('c1583'),async onBecomeSrc(pi){if(G.p[pi].deck.length&&await askYN(pi,'笑栄の妖精：山札の上から1枚をシールド化しますか？',null,true))await shieldTop(pi,1);}};
+DEFS.c1584={name:'錬粋MARDIS-00',civ:['光'],cost:4,power:4500,type:'c',race:['アーク・セラフィム','テクノ・サムライ'],st:true,
+  txt:['S・トリガー（このカードをシールドゾーンから手札に加える時、コストを支払わずにすぐ実行してもよい）','このクリーチャーが出た時、相手のクリーチャーを1体選び、シールド化してもよい。'],
+  async onEnter(pi){const t=await chooseOpp(pi,'シールド化する相手のクリーチャー（しなくてもよい）',null,null,true);if(t)await toOwner(t,'shield');}};
+DEFS.c1585={name:'借魂',civ:['光'],cost:1,type:'s',race:[],kw:['gstrike'],
+  txt:['G・ストライク（このカードを自分のシールドゾーンから手札に加える時、表向きにし、相手のクリーチャーを1体選んでもよい。このターン、そのクリーチャーは攻撃できない）','自分の進化クリーチャー1体につき、カードを1枚引く。'],
+  async onCast(pi){const n=G.p[pi].bz.filter(x=>D(x).type==='c'&&(q29Evo(x)||D(x).evo)).length;if(n)await draw(pi,n);else log('自分の進化クリーチャーがいないので引けない');}};
+DEFS.c1586={name:'～封魔忍法伝～',civ:['水'],cost:3,power:2000,type:'c',race:['グランド・デビル','スチーム・ナイト'],st:true,neo:{test:x=>q29N3(x,['光','水','闇']),label:'光、水、または闇のクリーチャー1体'},
+  txt:['S・トリガー（このカードをシールドゾーンから手札に加える時、コストを支払わずにすぐ実行してもよい）','NEO進化：光、水、または闇のクリーチャー1体の上に置いてもよい。（カードが下にあれば、これをNEO進化クリーチャーとして扱う）','このクリーチャーが、進化して出た時、または進化元になる時、相手のクリーチャーを1体選び、持ち主の手札に戻してもよい。'],
+  ...q29EvoSrcFx('c1586'),async onBecomeSrc(pi){const t=await chooseOpp(pi,'持ち主の手札に戻す相手のクリーチャー（戻さなくてもよい）',null,null,true);if(t)await toOwner(t,'hand');}};
+DEFS.c1587={name:'イズミ・スパイラルハイカー',civ:['水'],cost:2,power:2000,type:'c',race:['マジック・マーフォーク','フュージョナー'],kw:['justDiver'],
+  txt:['ジャストダイバー（このクリーチャーが出た時、次の自分のターンのはじめまで、このクリーチャーは相手に選ばれず、攻撃されない）','超魂X（これがクリーチャーの下にあれば、そのクリーチャーにも以下の能力を与える）','▶このクリーチャーが攻撃する時、相手のクリーチャーを1体選ぶ。次の自分のターンのはじめまで、そのクリーチャーは攻撃もブロックもできない。'],
+  async soulAttack(pi){const t=await chooseOpp(pi,'次の自分のターンのはじめまで攻撃もブロックもできなくする相手のクリーチャー');if(t){setU(t,'noAtk',pi);setU(t,'noBlock',pi);log(`次の自分のターンのはじめまで、『${nameOf(t)}』は攻撃もブロックもできない`);render();}}};
+DEFS.c1588={name:'洗打の妖精',civ:['水'],cost:2,power:1000,type:'c',race:['ジャイアント・スノーフェアリー'],kw:['gstrike','justDiver'],
+  txt:['G・ストライク（このカードを自分のシールドゾーンから手札に加える時、表向きにし、相手のクリーチャーを1体選んでもよい。このターン、そのクリーチャーは攻撃できない）','ジャストダイバー（このクリーチャーが出た時、次の自分のターンのはじめまで、このクリーチャーは相手に選ばれず、攻撃されない）','相手のクリーチャーが出た時、それが相手のマナゾーンにあるカードの枚数よりコストが大きいクリーチャーなら、持ち主の手札に戻してもよい。'],
+  async onOppEnter(pi,self,x){if(D(x).type!=='c'||!G.p[1-pi].bz.includes(x)||cc(x)<=G.p[1-pi].mana.length)return;if(await askYN(pi,`洗打の妖精：『${nameOf(x)}』を持ち主の手札に戻しますか？`,x,true))await toOwner(x,'hand');}};
+DEFS.c1589={name:'♪病み朽ちど 発句続けて じゅうとなな',civ:['水'],cost:4,type:'s',race:['マジック・ソング'],kw:['gstrike'],
+  txt:['G・ストライク（このカードを自分のシールドゾーンから手札に加える時、表向きにし、相手のクリーチャーを1体選んでもよい。このターン、そのクリーチャーは攻撃できない）','相手のクリーチャーを2体まで選び、持ち主の手札に戻す。'],
+  async onCast(pi){const L=await chooseUpTo(pi,'持ち主の手札に戻す相手のクリーチャー（2体まで）',targetable(pi),2);for(const x of L){if(G.over)break;if(G.p[1-pi].bz.includes(x))await toOwner(x,'hand');}}};
+DEFS.c1590={name:'リッチーモア＝アンゴルモア',civ:['闇'],cost:3,power:3000,type:'c',race:['アビスロイヤル'],st:true,neo:{test:x=>q29N3(x,['水','闇','火']),label:'水、闇、または火のクリーチャー1体'},
+  txt:['S・トリガー（このカードをシールドゾーンから手札に加える時、コストを支払わずにすぐ実行してもよい）','NEO進化：水、闇、または火のクリーチャー1体の上に置いてもよい。（カードが下にあれば、これをNEO進化クリーチャーとして扱う）','このクリーチャーが、進化して出た時、または進化元になる時、相手の手札を1枚見ないで選び、捨てさせる。'],
+  ...q29EvoSrcFx('c1590'),async onBecomeSrc(pi){await blindDiscard(pi,1);}};
+DEFS.c1591={name:'フォック＝ジャック',civ:['闇'],cost:2,power:1000,powTag:'+',type:'c',race:['アビスロイヤル'],kw:['powered'],neo:{test:x=>q29N3(x,['水','闇','火']),label:'水、闇、または火のクリーチャー1体'},
+  powerPlus:c=>G.p[c.owner]?G.p[c.owner].grave.length*1000:0,
+  txt:['NEO進化：水、闇、または火のクリーチャー1体の上に置いてもよい。（カードが下にあれば、これをNEO進化クリーチャーとして扱う）','パワード・ブレイカー（このクリーチャーは、そのパワー6000ごとにシールドをさらに1つブレイクする）','自分の墓地にあるカード1枚につき、このクリーチャーのパワーを+1000する。','このクリーチャーが攻撃する時、自分の山札の上から2枚を墓地に置いてもよい。'],
+  async onAttack(pi){if(G.p[pi].deck.length>4&&await askYN(pi,'フォック＝ジャック：山札の上から2枚を墓地に置きますか？',null,true))await mill(pi,2);}};
+DEFS.c1592={name:'～黒馬の騎兵長～',civ:['闇'],cost:6,power:8000,type:'c',race:['デーモン・コマンド','スチーム・ナイト','フュージョナー'],kw:['blocker','wbreaker'],graveCntLess:true,
+  txt:['このクリーチャーの召喚コストを、自分の墓地にあるカード1枚につき1少なくする。ただし、コストは0以下にはならない。','ブロッカー','W・ブレイカー','超魂X（これがクリーチャーの下にあれば、そのクリーチャーにも以下の能力を与える）','▶このクリーチャーが攻撃する時、クリーチャーを1体、自分の墓地から手札に戻してもよい。'],
+  async soulAttack(pi){await q29GraveToHand(pi,true);}};
+DEFS.c1593={name:'邪入梵',civ:['闇'],cost:5,type:'s',race:[],kw:['gstrike'],
+  txt:['G・ストライク（このカードを自分のシールドゾーンから手札に加える時、表向きにし、相手のクリーチャーを1体選んでもよい。このターン、そのクリーチャーは攻撃できない）','コストの合計が6以下になるようにクリーチャーを2体まで、自分の墓地から出す。'],
+  async onCast(pi){const P=G.p[pi];let left=6;for(let k=0;k<2;k++){if(G.over)break;const L=P.grave.filter(y=>DEFS[y.id].type==='c'&&!DEFS[y.id].evo&&cc(y)<=left&&!putBlocked(pi,y));if(!L.length)break;const x=await choose(pi,`墓地から出すクリーチャー（残りコスト合計${left}以下）`,L,l=>l.slice().sort((a,b)=>cc(b)-cc(a))[0],k>0);if(!x)break;left-=cc(x);await putFrom(pi,x,'grave');}}};
+DEFS.c1594={name:'魔誕の戦慄ジュマゾール',civ:['火'],cost:4,power:8000,type:'c',race:['デーモン・コマンド'],kw:['wbreaker'],neo:{test:x=>q29N3(x,['闇','火','自然']),label:'闇、火、または自然のクリーチャー1体'},
+  txt:['NEO進化：闇、火、または自然のクリーチャー1体の上に置いてもよい。（カードが下にあれば、これをNEO進化クリーチャーとして扱う）','W・ブレイカー','このクリーチャーが出た時、相手の「ブロッカー」を持つクリーチャーを1体選び、破壊する。'],
+  async onEnter(pi){const t=await chooseOpp(pi,'破壊する相手の「ブロッカー」を持つクリーチャー',x=>hasKw(x,'blocker'));if(t)await destroy(1-pi,t);}};
+DEFS.c1595={name:'コッコ・超魂・ルピア',civ:['火'],cost:3,power:3000,type:'c',race:['アーマード・ファイアー・バード','フュージョナー'],evoFromLess:2,
+  txt:['このクリーチャーから進化するクリーチャーのコストを2少なくする。ただし、コストは0以下にはならない。','超魂X（これがクリーチャーの下にあれば、そのクリーチャーにも以下の能力を与える）','▶各ターン、このクリーチャーがはじめてバトルに勝った時、相手のクリーチャーを1体選んでもよい。その選んだクリーチャーとこのクリーチャーをバトルさせる。'],
+  async soulBattleWin(pi,w){if(w.kokko29===G.turnNo)return;w.kokko29=G.turnNo;await battleOpp(pi,w,'コッコ・超魂・ルピア（超魂X）：バトルさせる相手のクリーチャー（選ばなくてもよい）');}};
+/* RP1第3弾 共通処理 */
+{const _co47=costOf;costOf=function(pi,card,face,from,mod){let v=_co47.apply(this,arguments);try{if(v===INF||!G||!G.p)return v;const dd=defOf(card,face||'c');const P=G.p[pi];
+  if(dd.graveCntLess)v=Math.max(1,v-P.grave.length);
+  if(dd.type==='c'&&(dd.evo||dd.neo)&&G.pendNeo!=='no:'+card.uid){const ok=P.bz.some(x=>D(x).evoFromLess&&!ignored(x)&&((dd.neo&&dd.neo.test(x))||(dd.evo&&typeof dd.evo.test==='function'&&dd.evo.test(x))));if(ok)v=Math.max(1,v-2);}}catch(e){}return v;};}
+
+/* ===== DM25-RP1（第4弾） ===== */
+DEFS.c1596={name:'邪神か、蛇神か',civ:['火'],cost:1,type:'s',race:[],kw:['gstrike'],
+  txt:['G・ストライク（このカードを自分のシールドゾーンから手札に加える時、表向きにし、相手のクリーチャーを1体選んでもよい。このターン、そのクリーチャーは攻撃できない）','自分と相手のクリーチャーを1体ずつ選ぶ。その2体をバトルさせる。'],
+  async onCast(pi){const M=G.p[pi].bz.filter(x=>D(x).type==='c');if(!M.length||!targetable(pi).length)return;const m=await choose(pi,'バトルさせる自分のクリーチャー',M,strongPick);if(!m)return;const t=await chooseOpp(pi,'バトルさせる相手のクリーチャー',null,l=>{const k=l.filter(x=>cmp(pow(x),pow(m))<0);return k.length?strongPick(k):weakPick(l);});if(t)await battle(pi,m,1-pi,t);}};
+DEFS.c1597={name:'一跳二跳BATTAN-123',civ:['自然'],cost:4,power:6000,type:'c',race:['ビークル・ビー','テクノ・サムライ'],kw:['wbreaker'],st:true,neo:{test:x=>q29N3(x,['光','火','自然']),label:'光、火、または自然のクリーチャー1体'},
+  txt:['S・トリガー（このカードをシールドゾーンから手札に加える時、コストを支払わずにすぐ実行してもよい）','NEO進化：光、火、または自然のクリーチャー1体の上に置いてもよい。（カードが下にあれば、これをNEO進化クリーチャーとして扱う）','W・ブレイカー（このクリーチャーはシールドを2つブレイクする）','このクリーチャーが、進化して出た時、または進化元になる時、自分の山札の上から1枚をマナゾーンに置いてもよい。'],
+  ...q29EvoSrcFx('c1597'),async onBecomeSrc(pi){if(G.p[pi].deck.length&&await askYN(pi,'BATTAN-123：山札の上から1枚をマナゾーンに置きますか？',null,true))await manaTop(pi,1);}};
+DEFS.c1598={name:'ポンポン・ルピア',civ:['自然'],cost:3,power:3000,type:'c',race:['ファイアー・バード'],kw:['mach'],
+  txt:['マッハファイター（このクリーチャーは、出たターンの間、タップまたはアンタップしているクリーチャーを攻撃できる）','このクリーチャーが出た時、自分のマナゾーンにある光のカードと火のカードを1枚ずつアンタップする。'],
+  async onEnter(pi){const P=G.p[pi];let n=0;const used=new Set();for(const cv of ['光','火']){const m=P.mana.find(e=>e.tapped&&!used.has(e)&&civOf(e.card).includes(cv));if(m){m.tapped=false;used.add(m);n++;}}if(n)log(`マナを${n}枚アンタップした`);render();}};
+DEFS.c1599={name:'魔誕怪人モステリオ',civ:['自然'],cost:3,power:1000,type:'c',race:['デビルマスク','フュージョナー'],
+  txt:['このクリーチャーが出た時、山札の上から1枚をマナゾーンに置く。','超魂X（これがクリーチャーの下にあれば、そのクリーチャーにも以下の能力を与える）','▶このクリーチャーが攻撃する時、カードを1枚、自分のマナゾーンから手札に戻してもよい。'],
+  async onEnter(pi){await manaTop(pi,1);},
+  async soulAttack(pi){const P=G.p[pi];if(!P.mana.length)return;const m=await choose(pi,'マナゾーンから手札に戻すカード（戻さなくてもよい）',P.mana.map(e=>e.card),bigPick,true);if(!m)return;P.mana.splice(P.mana.findIndex(e=>e.card===m),1);P.hand.push(plain(m));log(`『${nameOf(m)}』をマナゾーンから手札に戻した`);render();}};
+DEFS.c1600={name:'デスキャッチ・ビートル',civ:['自然'],cost:2,power:13000,type:'c',race:['ジャイアント・インセクト'],kw:['guardman'],cantAtk:true,
+  txt:['ガードマン（このクリーチャーをタップして、相手クリーチャーの攻撃先を、自分の他のクリーチャーからこのクリーチャーに変更してもよい）','このクリーチャーは攻撃できない。','相手が呪文を唱えた時、相手のクリーチャーを1体選んでもよい。その選んだクリーチャーとこのクリーチャーをバトルさせる。'],
+  async onOppCast(pi,c){if(G.p[pi].bz.includes(c))await battleOpp(pi,c,'デスキャッチ・ビートルとバトルさせる相手のクリーチャー（選ばなくてもよい）');}};
+DEFS.c1601={name:'超魂設計図',civ:['自然'],cost:2,type:'s',race:[],kw:['gstrike'],
+  txt:['G・ストライク（このカードを自分のシールドゾーンから手札に加える時、表向きにし、相手のクリーチャーを1体選んでもよい。このターン、そのクリーチャーは攻撃できない）','自分の山札の上から6枚を表向きにする。その中からNEOクリーチャー1体とフュージョナー・カードを1枚手札に加え、残りを好きな順序で山札の下に置く。'],
+  async onCast(pi){const P=G.p[pi];let L=topN(pi,6);if(!L.length)return;log('表向きにした：'+L.map(x=>`『${nameOf(x)}』`).join('、'));
+    const n=L.filter(x=>DEFS[x.id].type==='c'&&DEFS[x.id].neo);if(n.length){const x=await choose(pi,'手札に加えるNEOクリーチャー',n,bigPick);if(x){L=L.filter(y=>y!==x);P.hand.push(plain(x));log(`『${nameOf(x)}』を手札に加えた`);}}
+    const f=L.filter(x=>(DEFS[x.id].race||[]).includes('フュージョナー'));if(f.length){const x=await choose(pi,'手札に加えるフュージョナー・カード',f,bigPick);if(x){L=L.filter(y=>y!==x);P.hand.push(plain(x));log(`『${nameOf(x)}』を手札に加えた`);}}
+    for(const x of L)P.deck.unshift(plain(x));if(L.length)log(`残り${L.length}枚を山札の下に置いた`);render();}};
+DEFS.c1602={name:'～王家の御曹司～',civ:['光','水','闇'],cost:3,power:3000,type:'c',race:['エンジェル・コマンド','ロスト・クルセイダー','スチーム・ナイト'],kw:['blocker'],st:true,
+  txt:['S・トリガー（このカードをシールドゾーンから手札に加える時、コストを支払わずにすぐ実行してもよい）','ブロッカー（このクリーチャーをタップして、相手クリーチャーの攻撃先をこのクリーチャーに変更してもよい）','このクリーチャーが出た時、相手のクリーチャーを1体選ぶ。このターン、そのクリーチャーのパワーを-4000する。（パワー0以下のクリーチャーは破壊される）','このクリーチャーが離れた時、カードを1枚引いてもよい。'],
+  async onEnter(pi){const t=await chooseOpp(pi,'パワーを-4000する相手のクリーチャー');if(t){await powMod(t,-4000);await zeroCheck();}},
+  async onLeave(pi){if(G.p[pi].deck.length&&await askYN(pi,'～王家の御曹司～：カードを1枚引きますか？',null,true))await draw(pi,1);}};
+DEFS.c1603={name:'貪欲妖精ハナグルマ',civ:['光','水','自然'],cost:5,power:4500,type:'c',race:['スノーフェアリー'],kw:['blocker'],st:true,deathMana:true,
+  txt:['S・トリガー（このカードをシールドゾーンから手札に加える時、コストを支払わずにすぐ実行してもよい）','ブロッカー（このクリーチャーをタップして、相手クリーチャーの攻撃先をこのクリーチャーに変更してもよい）','このクリーチャーが破壊される時、墓地のかわりにマナゾーンに置く。','このクリーチャーがタップした時、相手のクリーチャーを1体選ぶ。次の自分のターンのはじめまで、そのクリーチャーは攻撃もブロックもできない。'],
+  async onTapped(pi){const t=await chooseOpp(pi,'次の自分のターンのはじめまで攻撃もブロックもできなくする相手のクリーチャー');if(t){setU(t,'noAtk',pi);setU(t,'noBlock',pi);log(`次の自分のターンのはじめまで、『${nameOf(t)}』は攻撃もブロックもできない`);render();}}};
+DEFS.c1604={name:'バザガジール・王闘・ドラゴン',civ:['光','火','自然'],cost:4,power:4000,powTag:'+',type:'c',race:['アーマード・ドラゴン'],kw:['blocker','sa'],st:true,
+  powerPlus:c=>G.cur!==c.owner?4000:0,
+  txt:['S・トリガー（このカードをシールドゾーンから手札に加える時、コストを支払わずにすぐ実行してもよい）','ブロッカー（このクリーチャーをタップして、相手クリーチャーの攻撃先をこのクリーチャーに変更してもよい）','スピードアタッカー（このクリーチャーは召喚酔いしない）','相手のターン中、このクリーチャーのパワーを+4000する。','自分のターンの終わりに、このクリーチャーをアンタップする。'],
+  async endFx(pi,c){if(c.tapped){c.tapped=false;log('バザガジール・王闘・ドラゴンをアンタップした');render();}}};
+DEFS.c1605={name:'バース＝ターブ',civ:['水','闇','火'],cost:4,power:1000,type:'c',race:['アビスロイヤル'],kw:['blocker','slayer'],st:true,
+  txt:['S・トリガー（このカードをシールドゾーンから手札に加える時、コストを支払わずにすぐ実行してもよい）','ブロッカー（このクリーチャーをタップして、相手クリーチャーの攻撃先をこのクリーチャーに変更してもよい）','スレイヤー（このクリーチャーがバトルする時、バトルの後、相手クリーチャーを破壊する）','このクリーチャーが出た時、プレイヤーを1人選んでもよい。そのプレイヤーは、自身の墓地をシャッフルし、山札の下に置く。'],
+  async onEnter(pi){const v=await modeAsk(pi,'バース＝ターブ：墓地を山札の下に置くプレイヤーは？',[{label:'選ばない',value:-1},{label:'自分',value:pi},{label:'相手',value:1-pi}],G.p[1-pi].grave.length>=3?1-pi:-1);if(v<0)return;const P=G.p[v];const g=P.grave.splice(0);for(let i=g.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[g[i],g[j]]=[g[j],g[i]];}for(const x of g)P.deck.unshift(plain(x));log(`${P.name}は墓地${g.length}枚をシャッフルして山札の下に置いた`);render();}};
+DEFS.c1606={name:'魔誕の死神ベル・ヘル・デ・スカル',civ:['闇','火','自然'],cost:6,power:5000,type:'c',race:['デーモン・コマンド','ビーストフォーク'],st:true,
+  txt:['S・トリガー（このカードをシールドゾーンから手札に加える時、コストを支払わずにすぐ実行してもよい）','このクリーチャーが出た時、相手のエレメントを、コストの合計が6以下になるように好きな数選ぶ。それらをすべて、持ち主のマナゾーンに置くか破壊する。'],
+  async onEnter(pi){const ch=[];let left=6;for(;;){if(G.over)return;const t=await chooseOppElem(pi,`選ぶ相手のエレメント（残りコスト合計${left}以下、やめてもよい）`,x=>!ch.includes(x)&&cc(x)<=left,true);if(!t)break;ch.push(t);left-=cc(t);}if(!ch.length)return;
+    const v=await modeAsk(pi,'選んだエレメントをどうしますか？',[{label:'持ち主のマナゾーンに置く',value:'mana'},{label:'破壊する',value:'destroy'}],'mana');for(const x of ch){if(G.over)break;if(!G.p[1-pi].bz.includes(x)&&!(G.p[1-pi].ts||[]).includes(x))continue;if(v==='mana')await toOwner(x,'mana');else await destroy(1-pi,x);}}};
+DEFS.c1607={name:'詩星姫 オクノテルス',civ:['光'],cost:4,power:6500,type:'c',race:['マジック・メカ・デル・ステラ'],kw:['wbreaker'],neo:{test:x=>q29N3(x,['光','水','自然']),label:'光、水、または自然のクリーチャー1体'},
+  txt:['NEO進化：光、水、または自然のクリーチャー1体の上に置いてもよい。（カードが下にあれば、これをNEO進化クリーチャーとして扱う）','W・ブレイカー（このクリーチャーはシールドを2つブレイクする）','このクリーチャーが出た時、相手のクリーチャーを1体選び、タップする。'],
+  async onEnter(pi){const t=await chooseOpp(pi,'タップする相手のクリーチャー',x=>!x.tapped);if(t){t.tapped=true;log(`『${nameOf(t)}』をタップした`);await onTappedHook(1-pi,t);render();}}};
+DEFS.c1608={name:'レヴェクラウド-C10',civ:['光'],cost:4,power:3000,type:'c',race:['メカ・デル・ディネロ'],kw:['blocker'],
+  txt:['ブロッカー（このクリーチャーをタップして、相手クリーチャーの攻撃先をこのクリーチャーに変更してもよい）','このクリーチャーが出た時、水または自然の、コスト4以下のクリーチャーを1体、自分の手札から出してもよい。'],
+  async onEnter(pi){const P=G.p[pi];const L=P.hand.filter(h=>DEFS[h.id].type==='c'&&!DEFS[h.id].evo&&(civOf(h).includes('水')||civOf(h).includes('自然'))&&cc(h)<=4&&!putBlocked(pi,h));if(!L.length)return;const h=await choose(pi,'手札から出す水または自然のコスト4以下のクリーチャー（出さなくてもよい）',L,bigPick,true);if(h)await putFrom(pi,h,'hand');}};
+DEFS.c1609={name:'ガヤルドスカイ-A3',civ:['光'],cost:3,power:4500,type:'c',race:['メカ・デル・ディネロ','フュージョナー'],soulKw:['blocker'],
+  txt:['超魂X（これがクリーチャーの下にあれば、そのクリーチャーにも以下の能力を与える）','▶ブロッカー（このクリーチャーをタップして、相手クリーチャーの攻撃先をこのクリーチャーに変更してもよい）']};
+DEFS.c1610={name:'～銀眼の看守～',civ:['光'],cost:2,power:4000,type:'c',race:['グレートメカオー','スチーム・ナイト'],kw:['blocker'],noAtkPlayer:true,saverEvo:true,
+  txt:['ブロッカー（このクリーチャーをタップして、相手クリーチャーの攻撃先をこのクリーチャーに変更してもよい）','このクリーチャーは相手プレイヤーを攻撃できない。','セイバー：進化クリーチャー（自分の進化クリーチャーが破壊される時、このカードをかわりに破壊してよい）']};
+DEFS.c1611={name:'奇跡妖精ヴェヌス',civ:['光'],cost:2,power:3000,type:'c',race:['スノーフェアリー'],kw:['gstrike'],fairyCivs:['光','水','自然'],
+  txt:['G・ストライク（このカードを自分のシールドゾーンから手札に加える時、表向きにし、相手のクリーチャーを1体選んでもよい。このターン、そのクリーチャーは攻撃できない）','各ターンに一度、自分の光、水、または自然のクリーチャーの召喚コストを1少なくしてもよい。ただし、コストは0以下にはならない。']};
+/* RP1 奇跡妖精サイクル：各ターンに一度、召喚コスト-1（妖精ごと） */
+{const q29Fairies=(pi,dd)=>dd.type==='c'?G.p[pi].bz.filter(x=>!ignored(x)&&D(x).fairyCivs&&x.fairyT!==G.turnNo&&D(x).fairyCivs.some(v=>(dd.civ||[]).includes(v))):[];
+ const _co48=costOf;costOf=function(pi,card,face,from,mod){let v=_co48.apply(this,arguments);try{if(v===INF||!G||!G.p)return v;const dd=defOf(card,face||'c');const n=q29Fairies(pi,dd).length;if(n)v=Math.max(1,v-n);}catch(e){}return v;};
+ const _pc48=playCard;playCard=async function(pi,card,o){let fs=[];try{const dd=defOf(card,(o&&o.face)||'c');if(!(o&&(o.free||o.via)))fs=q29Fairies(pi,dd);}catch(e){}const r=await _pc48.apply(this,arguments);try{if(fs.length&&r!==false&&!G.p[pi].hand.some(h=>h.uid===card.uid))fs.forEach(x=>x.fairyT=G.turnNo);}catch(e){}return r;};}
+
+/* ===== DM25-RP1（第5弾） ===== */
+DEFS.c1612={name:'～銅製の監視球～',civ:['水'],cost:4,power:6000,type:'c',race:['サイバー・ウイルス','スチーム・ナイト'],kw:['blocker','wbreaker'],neo:{test:x=>q29N3(x,['光','水','闇']),label:'光、水、または闇のクリーチャー1体'},
+  txt:['NEO進化：光、水、または闇のクリーチャー1体の上に置いてもよい。（カードが下にあれば、これをNEO進化クリーチャーとして扱う）','ブロッカー（このクリーチャーをタップして、相手クリーチャーの攻撃先をこのクリーチャーに変更してもよい）','W・ブレイカー（このクリーチャーはシールドを2つブレイクする）']};
+DEFS.c1613={name:'～悪意の武器商人～',civ:['水'],cost:3,power:1000,type:'c',race:['サイバーロード','スチーム・ナイト'],
+  txt:['このクリーチャーが出た時、自分の山札の上から3枚を表向きにする。その中から光と闇のカードをすべて自分の手札に加えてもよい。残りを墓地に置く。'],
+  async onEnter(pi){const P=G.p[pi];const L=topN(pi,3);if(!L.length)return;log('表向きにした：'+L.map(x=>`『${nameOf(x)}』`).join('、'));const h=L.filter(x=>civOf(x).includes('光')||civOf(x).includes('闇'));let take=false;if(h.length)take=await askYN(pi,`光と闇のカード${h.length}枚をすべて手札に加えますか？`,null,true);for(const x of L){if(take&&h.includes(x))P.hand.push(plain(x));else P.grave.push(plain(x));}if(take)log(`${h.length}枚を手札に加え、残りを墓地に置いた`);else log('すべて墓地に置いた');render();}};
+DEFS.c1614={name:'奇跡妖精メルクリ',civ:['水'],cost:2,power:3000,type:'c',race:['スノーフェアリー'],kw:['gstrike'],fairyCivs:['光','水','闇'],txt:['G・ストライク（このカードを自分のシールドゾーンから手札に加える時、表向きにし、相手のクリーチャーを1体選んでもよい。このターン、そのクリーチャーは攻撃できない）','各ターンに一度、自分の光、水、または闇のクリーチャーの召喚コストを1少なくしてもよい。ただし、コストは0以下にはならない。']};
+DEFS.c1615={name:'～浸透する狩人～',civ:['水'],cost:1,power:2000,type:'c',race:['グレートメカオー','スチーム・ナイト','フュージョナー'],kw:['blocker'],cantAtk:true,soulKw:['unblockable'],
+  txt:['ブロッカー（このクリーチャーをタップして、相手クリーチャーの攻撃先をこのクリーチャーに変更してもよい）','このクリーチャーは攻撃できない。','超魂X（これがクリーチャーの下にあれば、そのクリーチャーにも以下の能力を与える）','▶このクリーチャーはブロックされない。']};
+DEFS.c1616={name:'蒸熱のタイフーン',civ:['水'],cost:2,type:'s',race:[],
+  txt:['カードを2枚引く。自分の進化クリーチャーがなければ、自分の手札を1枚捨てる。'],
+  async onCast(pi){await draw(pi,2);if(G.over)return;if(!G.p[pi].bz.some(x=>D(x).type==='c'&&(q29Evo(x)||D(x).evo)))await discardN(pi,1);}};
+DEFS.c1617={name:'ザザーム＝アッザーム',civ:['闇'],cost:5,power:7000,type:'c',race:['アビスロイヤル'],kw:['wbreaker'],fromGrave:true,neo:{test:x=>q29N3(x,['水','闇','火']),label:'水、闇、または火のクリーチャー1体'},
+  txt:['このクリーチャーを自分の墓地から召喚してもよい。','NEO進化：水、闇、または火のクリーチャー1体の上に置いてもよい。（カードが下にあれば、これをNEO進化クリーチャーとして扱う）','W・ブレイカー（このクリーチャーはシールドを2つブレイクする）']};
+DEFS.c1618={name:'アライフ＝ヴァレンティフ',civ:['闇'],cost:3,power:4000,type:'c',race:['アビスロイヤル'],neo:{test:x=>q29N3(x,['水','闇','火']),label:'水、闇、または火のクリーチャー1体'},
+  txt:['NEO進化：水、闇、または火のクリーチャー1体の上に置いてもよい。（カードが下にあれば、これをNEO進化クリーチャーとして扱う）','このクリーチャーが出た時、相手のクリーチャーを1体選ぶ。このターン、そのクリーチャーのパワーを-3000する。（パワー0以下のクリーチャーは破壊される）'],
+  async onEnter(pi){const t=await chooseOpp(pi,'パワーを-3000する相手のクリーチャー');if(t){await powMod(t,-3000);await zeroCheck();}}};
+DEFS.c1619={name:'センメン＝メンダーソン',civ:['闇'],cost:4,power:5000,type:'c',race:['アビスロイヤル'],
+  txt:['このクリーチャーが出た時、水のクリーチャーと火のクリーチャーを最大1体ずつ、自分の墓地から手札に戻してもよい。'],
+  async onEnter(pi){const P=G.p[pi];const got=[];for(const cv of ['水','火']){const L=P.grave.filter(y=>DEFS[y.id].type==='c'&&civOf(y).includes(cv)&&!got.includes(y));if(!L.length)continue;const x=await choose(pi,`墓地から手札に戻す${cv}のクリーチャー（戻さなくてもよい）`,L,bigPick,true);if(x){got.push(x);zoneRemove(pi,x,'grave');P.hand.push(plain(x));log(`『${nameOf(x)}』を墓地から手札に戻した`);}}render();}};
+DEFS.c1620={name:'奇跡妖精サートゥル',civ:['闇'],cost:2,power:3000,type:'c',race:['スノーフェアリー'],kw:['gstrike'],fairyCivs:['水','闇','火'],txt:['G・ストライク（このカードを自分のシールドゾーンから手札に加える時、表向きにし、相手のクリーチャーを1体選んでもよい。このターン、そのクリーチャーは攻撃できない）','各ターンに一度、自分の水、闇、または火のクリーチャーの召喚コストを1少なくしてもよい。ただし、コストは0以下にはならない。']};
+DEFS.c1621={name:'チェア＝イーイッス',civ:['闇'],cost:2,power:1000,type:'c',race:['アビスロイヤル','フュージョナー'],soulKw:['slayer'],
+  txt:['このクリーチャーが出た時、自分の山札の上から2枚を墓地に置く。','超魂X（これがクリーチャーの下にあれば、そのクリーチャーにも以下の能力を与える）','▶スレイヤー（このクリーチャーがバトルする時、バトルの後、相手クリーチャーを破壊する）'],
+  async onEnter(pi){await mill(pi,2);}};
+DEFS.c1622={name:'コッコ・装・ルピア',civ:['火'],cost:2,power:2000,type:'c',race:['アーマード・ファイアー・バード'],st:true,neo:{test:x=>q29N3(x,['闇','火','自然']),label:'闇、火、または自然のクリーチャー1体'},
+  txt:['S・トリガー（このカードをシールドゾーンから手札に加える時、コストを支払わずにすぐ実行してもよい）','NEO進化：闇、火、または自然のクリーチャー1体の上に置いてもよい。（カードが下にあれば、これをNEO進化クリーチャーとして扱う）','このクリーチャーが、進化して出た時、または進化元になる時、相手のコスト3以下のエレメントを1つ選び、破壊する。'],
+  ...q29EvoSrcFx('c1622'),async onBecomeSrc(pi){const t=await chooseOppElem(pi,'破壊する相手のコスト3以下のエレメント',x=>cc(x)<=3);if(t)await destroy(1-pi,t);}};
+DEFS.c1623={name:'ダブルソード・王闘・ドラゴン',civ:['火'],cost:4,power:5000,type:'c',race:['アーマード・ドラゴン'],neo:{test:x=>q29N3(x,['闇','火','自然']),label:'闇、火、または自然のクリーチャー1体'},
+  txt:['NEO進化：闇、火、または自然のクリーチャー1体の上に置いてもよい。（カードが下にあれば、これをNEO進化クリーチャーとして扱う）','このクリーチャーが出た時、自分のドラゴン・クリーチャーと相手のクリーチャーを1体ずつ選んでもよい。その2体をバトルさせる。'],
+  async onEnter(pi){const M=G.p[pi].bz.filter(x=>D(x).type==='c'&&isDragon(x));if(!M.length||!targetable(pi).length)return;const m=await choose(pi,'バトルさせる自分のドラゴン・クリーチャー（選ばなくてもよい）',M,strongPick,true);if(!m)return;const t=await chooseOpp(pi,'バトルさせる相手のクリーチャー',null,l=>{const k=l.filter(x=>cmp(pow(x),pow(m))<0);return k.length?strongPick(k):weakPick(l);});if(t)await battle(pi,m,1-pi,t);}};
+DEFS.c1624={name:'魔誕妖蟲エキサイト・ワーム',civ:['火'],cost:3,power:1000,type:'c',race:['パラサイトワーム'],kw:['sa'],
+  txt:['スピードアタッカー（このクリーチャーは召喚酔いしない）','このクリーチャーが出た時、自分の手札を1枚捨て、カードを1枚引く。こうして捨てたカードが闇または自然なら、カードをもう1枚引く。'],
+  async onEnter(pi){const P=G.p[pi];let d=null;if(P.hand.length){d=await choose(pi,'捨てる手札',P.hand,l=>l.find(x=>civOf(x).includes('闇')||civOf(x).includes('自然'))||cpuDiscardPick(l));if(d)await discardCard(pi,d);}if(G.over)return;await draw(pi,1);if(d&&!G.over&&(civOf(d).includes('闇')||civOf(d).includes('自然')))await draw(pi,1);}};
+DEFS.c1625={name:'奇跡妖精マルス',civ:['火'],cost:2,power:3000,type:'c',race:['スノーフェアリー'],kw:['gstrike'],fairyCivs:['闇','火','自然'],txt:['G・ストライク（このカードを自分のシールドゾーンから手札に加える時、表向きにし、相手のクリーチャーを1体選んでもよい。このターン、そのクリーチャーは攻撃できない）','各ターンに一度、自分の闇、火、または自然のクリーチャーの召喚コストを1少なくしてもよい。ただし、コストは0以下にはならない。']};
+DEFS.c1626={name:'魔誕邪脚ブレイズ・イヤリング',civ:['火'],cost:2,power:1000,powTag:'+',type:'c',race:['ブレインジャッカー','フュージョナー'],soulKw:['powered'],
+  soulPowF:c=>G.atkUid===c.uid?4000:0,
+  txt:['超魂X（これがクリーチャーの下にあれば、そのクリーチャーにも以下の能力を与える）','▶パワーアタッカー+4000（攻撃中、このクリーチャーのパワーを+4000する）','▶パワード・ブレイカー（このクリーチャーは、そのパワー6000ごとにシールドをさらに1つブレイクする）']};
+DEFS.c1627={name:'聖画帝PACO-85＋',civ:['自然'],cost:7,power:17000,type:'c',race:['ドリームメイト','アーク・セラフィム','テクノ・サムライ'],kw:['tbreaker'],fromMana:true,neo:{test:x=>q29N3(x,['光','火','自然']),label:'光、火、または自然のクリーチャー1体'},
+  txt:['このクリーチャーを自分のマナゾーンから召喚してもよい。','NEO進化：光、火、または自然のクリーチャー1体の上に置いてもよい。（カードが下にあれば、これをNEO進化クリーチャーとして扱う）','T・ブレイカー（このクリーチャーはシールドを3つブレイクする）']};
+DEFS.c1628={name:'錬粋SANDAR-33',civ:['自然'],cost:4,power:6000,type:'c',race:['アーク・セラフィム','テクノ・サムライ'],kw:['wbreaker'],neo:{test:x=>q29N3(x,['光','火','自然']),label:'光、火、または自然のクリーチャー1体'},
+  txt:['NEO進化：光、火、または自然のクリーチャー1体の上に置いてもよい。（カードが下にあれば、これをNEO進化クリーチャーとして扱う）','W・ブレイカー（このクリーチャーはシールドを2つブレイクする）','自分のパワー6000以上のクリーチャーが相手プレイヤーを攻撃する時、カードを1枚引いてもよい。'],
+  async onMyAttack(pi,x,a){if(!G.atkTgt||G.atkTgt.kind==='creature'||cmp(pow(a),6000)<0||!G.p[pi].deck.length)return;if(await askYN(pi,'錬粋SANDAR-33：カードを1枚引きますか？',x,G.p[pi].deck.length>5))await draw(pi,1);}};
+DEFS.c1629={name:'BARUGA-猿蒸86',civ:['自然'],cost:2,power:8000,type:'c',race:['アース・ドラゴン','テクノ・サムライ'],kw:['wbreaker'],
+  txt:['W・ブレイカー（このクリーチャーはシールドを2つブレイクする）','このクリーチャーが出た時、自分の他のドラゴンがなければ、このクリーチャーをマナゾーンに置く。'],
+  async onEnter(pi,c){if(G.p[pi].bz.some(x=>x!==c&&D(x).type==='c'&&isDragon(x)))return;if(G.p[pi].bz.includes(c)){log('BARUGA-猿蒸86：自分の他のドラゴンがいないのでマナゾーンに置く');await toOwner(c,'mana');}}};
+DEFS.c1630={name:'奇跡妖精ユピ',civ:['自然'],cost:2,power:3000,type:'c',race:['スノーフェアリー'],kw:['gstrike'],fairyCivs:['光','火','自然'],txt:['G・ストライク（このカードを自分のシールドゾーンから手札に加える時、表向きにし、相手のクリーチャーを1体選んでもよい。このターン、そのクリーチャーは攻撃できない）','各ターンに一度、自分の光、火、または自然のクリーチャーの召喚コストを1少なくしてもよい。ただし、コストは0以下にはならない。']};
+DEFS.c1631={name:'虎我PACO-85',civ:['自然'],cost:1,power:3000,powTag:'+',type:'c',race:['ドリームメイト','テクノ・サムライ','フュージョナー'],kw:['guardman'],cantAtk:true,
+  soulPowF:c=>G.cur!==c.owner?5000:0,
+  txt:['ガードマン（このクリーチャーをタップして、相手クリーチャーの攻撃先を、自分の他のクリーチャーからこのクリーチャーに変更してもよい）','このクリーチャーは攻撃できない。','超魂X（これがクリーチャーの下にあれば、そのクリーチャーにも以下の能力を与える）','▶相手のターン中、このクリーチャーのパワーを+5000する。']};
 
 /* 無色(2)で召喚（3文明そろい） */
 {const _po31=playOptions;playOptions=function(pi,card,zone){const out=_po31(pi,card,zone);try{const d=DEFS[card.id];if(zone==='hand'&&d&&d.tri2){let why;if(!q29Has3(pi,d.tri2))why=`マナゾーンに${d.tri2.join('・')}がそろっていません`;else{G.tri2on=card.uid;try{why=castReason(pi,card,'c','hand');}finally{G.tri2on=null;}}out.push({key:'tri2',label:'無色(2)支払って召喚する（3文明そろい）',why});}}catch(e){}return out;};}
