@@ -1705,6 +1705,10 @@ async function putOnBZ(pi,card,o={}){
   }
   if(d.type==='c'&&!o.paid)G.freeEnterT[pi]=true;
   const ctx={summon:!!o.summon,rev:!!o.rev,via:o.via||'',buzz:o.buzz||0,paid:!!o.paid,fromHand:!!o.fromHand,fromMana:!!o.fromMana,fromDeck:!!o.fromDeck};
+  /* 総合ルール101.4：ターン・プレイヤーの効果から処理する。非ターン・プレイヤーのクリーチャーが出た時は、ターン・プレイヤー側の「相手のクリーチャーが出た時」を先に */
+  if(!o.noFx&&!G.over&&d.type==='c'&&pi!==G.cur&&inPlay(pi,c)){
+    await runOrdered(1-pi,[...G.p[1-pi].bz].filter(x=>!ignored(x)&&D(x).onOppEnter).map(x=>({c:x,label:`『${nameOf(x)}』の能力（相手のクリーチャーが出た時）`,ok:()=>G.p[1-pi].bz.includes(x)&&!ignored(x),fn:async()=>{x.oeDone29=c.uid;await D(x).onOppEnter(1-pi,x,c,ctx);}})));
+  }
   if(!o.noFx&&!G.over&&inPlay(pi,c)){
     if(d.type==='c'&&G.p[1-pi].bz.some(x=>(D(x).blockEnter||(D(x).blockEnterIf&&D(x).blockEnterIf(x,c)))&&!ignored(x)))log('相手の能力で、「出た時」の能力は発動しない');
     else{
@@ -1722,7 +1726,8 @@ async function putOnBZ(pi,card,o={}){
   if(!o.noFx&&!G.over&&d.type==='c'){
     for(const x of [...G.p[1-pi].bz]){
       if(G.over)break;
-      if(G.p[1-pi].bz.includes(x)&&!ignored(x)&&D(x).onOppEnter)await D(x).onOppEnter(1-pi,x,c,ctx);
+      if(x.oeDone29===c.uid)delete x.oeDone29;
+      else if(G.p[1-pi].bz.includes(x)&&!ignored(x)&&D(x).onOppEnter)await D(x).onOppEnter(1-pi,x,c,ctx);
       if(!G.over&&G.p[1-pi].bz.includes(x)&&!ignored(x)&&!ctx.fromHand&&inPlay(pi,c)&&q29SU(x).some(u=>DEFS[u.id].soulDock)){log(`ザ・ドック（超魂X）：手札以外から出た『${nameOf(c)}』を破壊する`);await destroy(pi,c);}
     }
     if(!G.over&&d.type==='c'&&inPlay(pi,c)&&G.enterKill.some(l=>l.t===pi)){log(`ブラックルシファーの効果：『${nameOf(c)}』は破壊される`);await destroy(pi,c);}
@@ -1781,7 +1786,7 @@ async function evolveInto(pi,card,srcs,o){
     const di=P.deck.findIndex(x=>x.uid===s.uid);if(!inPlay(pi,s)&&di>=0){P.deck.splice(di,1);under.push(plain(s));}
   }
   const live=srcs.filter(s=>inPlay(pi,s));
-  if(live.length){const cr=live.filter(s=>P.bz.includes(s));tapped=cr.length?cr[0].tapped:false;sick=cr.length?cr.every(s=>s.sick):false;}
+  if(live.length){const cr=live.filter(s=>P.bz.includes(s));tapped=cr.length?cr[0].tapped:false;}sick=false;/* 総合ルール801.3：進化クリーチャーは召喚酔いしない */
   for(const s of live){
     const arr=P.bz.includes(s)?P.bz:P.ts;arr.splice(arr.indexOf(s),1);under.push(plain(s),...(s.under||[]));(s.seals||[]).forEach(x=>P.grave.push(plain(x)));s.seals=[];
     if(DEFS[s.id].shinkaPower&&!ignored(s))sw=true;
@@ -2436,10 +2441,12 @@ async function breakSome(by,who,src,n,pick){
   await shieldsGone(who,allB);
   if(src&&!G.over&&G.p[src.owner].bz.includes(src)&&!ignored(src)&&D(src).onBreak)await D(src).onBreak(src.owner,src,broken.length);
   if(!toG)await sBack(who,allB.filter(s=>!sgo.includes(s)));
-  if(!toG)for(const s of allB.filter(s=>!sgo.includes(s))){
-    if(G.over)return broken.length;
-    const forceST=(s.gST!==undefined)||(!!s.exOf&&O.bz.some(x=>D(x).exST&&!ignored(x)))||!!(G.allST&&G.allST[who]);
-    await trigger(who,s,1-who,{forceST});
+  if(!toG){const tl=allB.filter(s=>!sgo.includes(s));
+    const fst=s=>(s.gST!==undefined)||(!!s.exOf&&O.bz.some(x=>D(x).exST&&!ignored(x)))||!!(G.allST&&G.allST[who]);
+    const trg=s=>{const d=D(s);return fst(s)||!!(d.st||d.superST||d.stIf||(d.side&&d.side.st)||(d.kw||[]).includes('gstrike')||(d.side&&(d.side.kw||[]).includes('gstrike'))||d.sabakiZ);};
+    /* 総合ルール509.5e：ブレイクされたシールドのS・トリガー等は、好きな順序で解決する */
+    await runOrdered(who,tl.filter(trg).map(s=>({c:s,label:`『${nameOf(s)}』（ブレイクされたシールド）`,ok:()=>!G.over,fn:()=>trigger(who,s,1-who,{forceST:fst(s)})})));
+    for(const s of tl.filter(s=>!trg(s))){if(G.over)return broken.length;await trigger(who,s,1-who,{forceST:fst(s)});}
   }
   return broken.length;
 }
@@ -13632,8 +13639,11 @@ function rulesHTML(){
   <p><b>勝ち方</b>：相手のシールドを全部ブレイクしたあと、もう一度攻撃（ダイレクトアタック）すれば勝ちです。山札が尽きた側は負けます。</p>
   <p><b>自分のターン</b>：①アンタップ→②1枚ドロー（先攻の最初のターンは引かない）→③手札を1枚マナにチャージ（1ターン1回）→④召喚・呪文→⑤攻撃→ターン終了。</p>
   <p><b>召喚</b>：コスト分のマナをタップします。そのカードの文明のマナが、文明ごとに1枚以上必要です（無色は不要）。多色カードはタップ状態でマナゾーンに置かれます。</p>
-  <p><b>進化</b>：進化クリーチャーは、条件に合う自分のクリーチャーの上に重ねて出します。NEO進化は、普通に出すこともできます。</p>
-  <p><b>攻撃</b>：召喚したターンは攻撃できません（スピードアタッカーを除く）。攻撃できるのは相手のシールド／プレイヤー、またはタップ状態の相手クリーチャーです。シールドを割られた人は、手札に加えて「S・トリガー」を使えます。</p>
+  <p><b>進化</b>：進化クリーチャーは、条件に合う自分のクリーチャーの上に重ねて出します。進化クリーチャーは召喚酔いしないので、出たターンから攻撃できます。NEO進化は、普通に出すこともできます。</p>
+  <p><b>先攻・後攻</b>：ランダムで決まります。先攻の最初のターンはカードを引きません。</p>
+  <p><b>能力の順番</b>：同時に発動する能力はターン中のプレイヤーから処理し、自分の能力は好きな順番で使えます。ブレイクされたシールドのS・トリガーも、好きな順番で使えます。</p>
+  <p><b>タマシード</b>：タマシードはクリーチャーではありません。攻撃もブロックもせず、攻撃もされません。</p>
+  <p><b>攻撃</b>：召喚したターンは攻撃できません（スピードアタッカー・進化クリーチャーを除く）。攻撃できるのは相手のシールド／プレイヤー、またはタップ状態の相手クリーチャーです。シールドを割られた人は、手札に加えて「S・トリガー」を使えます。</p>
   <p><b>EXライフ</b>：出た時に山札の上を1枚シールドにします。そのクリーチャーが離れる時、かわりにそのシールドが墓地に置かれます。</p>
   <p><b>タマシード</b>：クリーチャーではないエレメントです。バトルゾーンに点線の枠で表示されます。攻撃やブロックはしません。</p>
   <p><b>ササゲール</b>：ディスペクターを召喚する時、ササゲールを持つ自分のエレメントを破壊して、コストを少なくできます（召喚の時に選べます）。</p>
