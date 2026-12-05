@@ -2710,6 +2710,7 @@ async function attack(ai,a,t){
       }
     }
     if(t.kind!=='creature'){for(const x of [...O.bz]){if(G.over||!P.bz.includes(a))return;if(O.bz.includes(x)&&!ignored(x)&&D(x).onOppUnblocked)await D(x).onOppUnblocked(1-ai,x,a);}if(G.over||!P.bz.includes(a))return;}
+    if(t.kind!=='creature'&&!ignored(a)&&D(a).onSelfUnblocked){await D(a).onSelfUnblocked(ai,a);if(G.over||!P.bz.includes(a))return;}
     if(t.kind==='creature'){await battle(ai,a,1-ai,t.c);return;}
     if(t.kind==='player'&&!O.shields.length){await win(ai,`${P.name}のダイレクトアタックが決まりました！`);return;}
     if(O.shields.length&&D(a).noBreak&&!ignored(a))log(`『${nameOf(a)}』はシールドをブレイクできない`);
@@ -2942,7 +2943,7 @@ async function endTurn(pi,eo){
   if(!skipping){
   for(const x of [...P.bz]){
     if(G.over)return;
-    if(!P.bz.includes(x)||!(hasU(x,'mustAtk')||(D(x).mustAtk&&!ignored(x))||G.p.some(Q=>Q.bz.some(y=>D(y).allMustAtk&&!ignored(y)))||O.bz.some(y=>y.hyper&&D(y).hyper&&D(y).hyper.forceAtk&&!ignored(y)))||!canAtk(x))continue;
+    if(!P.bz.includes(x)||!(hasU(x,'mustAtk')||(D(x).mustAtk&&!ignored(x))||G.p.some(Q=>Q.bz.some(y=>D(y).allMustAtk&&!ignored(y)))||O.bz.some(y=>y.hyper&&D(y).hyper&&D(y).hyper.forceAtk&&!ignored(y))||O.bz.some(y=>D(y).trapForce&&y.tapped&&!ignored(y)))||!canAtk(x))continue;
     const o=targetOptions(pi,x);if(!o.length)continue;
     log(`『${nameOf(x)}』は可能なら攻撃しなければならない`);
     let t=P.cpu?cpuTarget(pi,x):await ask(pi,`『${nameOf(x)}』は可能なら攻撃する。攻撃先を選択`,o,{card:x});
@@ -12772,7 +12773,7 @@ DEFS.c1634={name:'超暴淵 ボジャガイスト',civ:['闇'],cost:9,power:9000
   txt:['このクリーチャーを自分の墓地から召喚してもよい。','ハイパーエナジー（このクリーチャーを召喚する時、コストが異なる自分のクリーチャーを好きな数タップしてもよい。こうしてタップしたクリーチャー1体につき、このクリーチャーの召喚コストを2少なくする。ただし、コストは0以下にはならない）','ブロッカー','W・ブレイカー','このクリーチャーが出た時、相手は自身の手札を2枚選び、捨てる。その後、相手の手札が1枚もなければ、相手のクリーチャーを1体選ぶ。このターン、そのクリーチャーのパワーを-9000する。'],
   async onEnter(pi){const O=G.p[1-pi];for(let k=0;k<2;k++){if(G.over||!O.hand.length)break;const h=await choose(1-pi,'捨てる自分の手札',O.hand,cpuDiscardPick);if(h){G.discardBy=pi;try{await discardCard(1-pi,h);}finally{G.discardBy=null;}}}if(G.over||O.hand.length)return;const t=await chooseOpp(pi,'パワーを-9000する相手のクリーチャー');if(t){await powMod(t,-9000);await zeroCheck();}}};
 DEFS.c1635={name:'魔誕の獅子デスライガー',civ:['自然'],cost:10,power:11000,type:'c',race:['デーモン・コマンド'],kw:['wbreaker'],
-  grant:{mach:(x,c)=>x.owner===c.owner&&D(x).type==='c'},
+  grant:{mach:(s,t)=>t.owner===s.owner&&D(t).type==='c'},
   txt:['W・ブレイカー','自分のクリーチャーすべてに「マッハファイター」を与える。','W・ヨビニオン（このクリーチャーが召喚によって出た時、自分の山札の上から、これよりコストが小さいクリーチャーが2体出るまで表向きにしてもよい。その2体を出す。残りをシャッフルし、山札の下に置く）'],
   async onEnter(pi,c,ctx){if(!ctx||!ctx.summon||!G.p[pi].bz.includes(c))return;await q29Yobi(pi,cc(c),2,c);}};
 DEFS.c1636={name:'陽炎の精霊メルキウス',civ:['光','水'],cost:4,power:4000,type:'c',race:['エンジェル・コマンド'],kw:['blocker','justDiver'],spellHE:true,
@@ -13002,6 +13003,53 @@ DEFS.c1695={name:'ライラ・理・アイニー',civ:['火'],cost:2,power:3000,
   txt:['バトル中、このクリーチャーが破壊された時、相手のシールドを1つブレイクしてもよい。'],
   async onDestroyed(pi,c){if(!G.byBattle||!G.p[1-pi].shields.length)return;if(await askYN(pi,'ライラ・理・アイニー：相手のシールドを1つブレイクしますか？',null,true))await breakSome(pi,1-pi,null,1);}};
 {const _pw52=pow;pow=function(c){let v=_pw52.apply(this,arguments);try{if(v===INF||!G||!G.battling||!G.battling.includes(c))return v;const o=G.battling.find(x=>x!==c);if(o&&o.owner!==c.owner&&D(o).kanteMinus&&!ignored(o))v-=D(o).kanteMinus;}catch(e){}return v;};}
+
+/* ===== ユーザー提供画像より ===== */
+DEFS.c1696={name:'天気君',civ:['光','水','闇','火','自然'],cost:5,power:5000,type:'c',race:['ワールド・コマンド','スペシャルズ'],kw:['sa'],
+  txt:['マナゾーンに置く時、このカードはタップして置く。','ロスト・プリズム（このクリーチャーがバトルゾーンに出た時、自分の山札の上から1枚目を表向きにしてもよい。それが多色カードなら、手札に加える）','スピードアタッカー（このクリーチャーは召喚酔いしない）','このクリーチャーが攻撃する時、相手は自身の山札の上から1枚目を墓地に置く。それがコスト10以上なら、バトルゾーンにある他のクリーチャーをすべて破壊する。コスト5以下なら、自分の山札の上から1枚目を裏向きのまま、新しいシールドとしてシールドゾーンに置く。'],
+  async onEnter(pi){const P=G.p[pi];if(!P.deck.length||!await askYN(pi,'ロスト・プリズム：山札の上から1枚目を表向きにしますか？',null,true))return;const x=P.deck[P.deck.length-1];log(`表向きにした：『${nameOf(x)}』`);if(isMultiCard(x)){P.deck.pop();P.hand.push(plain(x));log('多色カードなので手札に加えた');}else log('多色カードではないので、そのまま山札の上に戻した');render();},
+  async onAttack(pi,c){const O=G.p[1-pi];if(!O.deck.length)return;const x=O.deck.pop();O.grave.push(plain(x));const k=cc(x);log(`相手は山札の上の『${nameOf(x)}』（コスト${k}）を墓地に置いた`);render();
+    if(k>=10){log('コスト10以上！ 他のクリーチャーをすべて破壊する');const L=[];for(const q of [pi,1-pi])for(const y of G.p[q].bz)if(y!==c&&D(y).type==='c')L.push([q,y]);await massDestroy(L);}
+    else if(k<=5){await shieldTop(pi,1);log('コスト5以下：山札の上から1枚を新しいシールドとして置いた');}}};
+DEFS.c1697={name:'聖剣炎獣バーレスク',civ:['火'],cost:9,power:8000,type:'c',race:['アーマード・ワイバーン'],kw:['wbreaker'],
+  evo:{test:x=>hasR(x,'アーマード・ワイバーン'),label:'自分のアーマード・ワイバーン1体'},
+  txt:['進化－自分のアーマード・ワイバーン1体の上に置く。','このクリーチャーが相手プレイヤーを攻撃してブロックされなかったとき、このターンの後にもう一度自分のターンを行う。','W・ブレイカー','自分のターンの終わりに、このクリーチャーを自分の手札に戻す。'],
+  async onSelfUnblocked(pi){G.extra[pi]++;log('聖剣炎獣バーレスク：このターンの後に、もう一度自分のターンを行う！');render();},
+  async endFx(pi,c){if(G.p[pi].bz.includes(c)){log('聖剣炎獣バーレスクを手札に戻す');await toOwner(c,'hand');}}};
+
+DEFS.c1698={name:'ブレイドラッシュ・ワイバーンδ',civ:['火'],cost:7,power:5000,type:'c',race:['アーマード・ワイバーン','サバイバー'],kw:['wbreaker'],
+  grant:{wbreaker:(s,t)=>t!==s&&t.owner===s.owner&&D(t).type==='c'&&hasR(t,'サバイバー')},
+  txt:['サバイバー能力：W・ブレイカー（シールドを攻撃したとき、このクリーチャーはシールドを2枚ブレイクする）','サバイバー（このクリーチャーがバトルゾーンにある間、自分の他のサバイバーも上の能力を得る）']};
+DEFS.c1699={name:'ツインキャノン・ワイバーン',civ:['火'],cost:7,power:7000,type:'c',race:['アーマード・ワイバーン'],kw:['sa','wbreaker'],txt:['スピードアタッカー（このクリーチャーは召喚酔いしない）','W・ブレイカー（このクリーチャーはシールドを2つブレイクする）']};
+DEFS.c1700={name:'北風の騎手フォッカー',civ:['火'],cost:4,power:1000,type:'c',race:['フェザーノイド'],kw:['sa'],
+  freeIf:pi=>G.p.some(Q=>Q.bz.some(x=>D(x).type==='c'&&hasR(x,'アーマード・ワイバーン'))),
+  txt:['G・ゼロ－バトルゾーンにアーマード・ワイバーンが1体でもあれば、このクリーチャーをコストを支払わずに召喚してもよい。','スピードアタッカー（このクリーチャーは召喚酔いしない）']};
+DEFS.c1701={name:'バトルトラップ・ワイバーン',civ:['火'],cost:5,power:3000,type:'c',race:['アーマード・ワイバーン'],trapForce:true,
+  txt:['相手のターン中、このクリーチャーがタップされていたら、相手のクリーチャーはすべて、可能なら攻撃する。']};
+DEFS.c1702={name:'ワンキャノン・ワイバーン',civ:['火'],cost:3,power:2000,type:'c',race:['アーマード・ワイバーン'],kw:['sa'],txt:['スピードアタッカー（このクリーチャーは召喚酔いしない）']};
+DEFS.c1703={name:'バーチカル・ワイバーン',civ:['火'],cost:6,power:5000,type:'c',race:['アーマード・ワイバーン'],st:true,
+  txt:['S・トリガー・プラス（このクリーチャーを自分のシールドゾーンから手札に加える時、コストを支払わずにすぐ召喚してもよい。それが相手のターンで、そのターン中に自分のシールドが2つ以上ブレイクされていれば、このクリーチャーに◇能力を与える）','◇このクリーチャーが出た時、相手のパワー12000以下のクリーチャーを1体選び、破壊する。','このクリーチャーが出た時、次の自分のターンのはじめまで、自分が攻撃される時、相手は自身のパワーが一番小さいクリーチャーを1体選び、破壊する。'],
+  async onEnter(pi,c,ctx){if(ctx&&ctx.via==='trigger'&&G.cur!==pi&&(G.brokenT[pi]||0)>=2){log('S・トリガー・プラス！');const t=await chooseOpp(pi,'破壊する相手のパワー12000以下のクリーチャー',x=>pow(x)<=12000);if(t)await destroy(1-pi,t);}
+    G.vert29=G.vert29||[false,false];G.vert29[pi]=true;log('次の自分のターンのはじめまで、自分が攻撃される時、相手は自身のパワーが一番小さいクリーチャーを破壊する');render();}};
+DEFS.c1704={name:'ドッペルデッカー・ワイバーン',civ:['火'],cost:5,power:6000,type:'c',race:['アーマード・ワイバーン'],kw:['sa','wbreaker'],
+  alt:{label:'マナゾーンに5枚以上あるので、2支払って召喚する（このターンの終わりに破壊され、1枚引く）',
+    why:(pi,card)=>{if(G.p[pi].mana.length<5)return '自分のマナゾーンにカードが5枚以上必要です';if(putBlocked(pi,card))return '今は出せません';return summonLock(pi,card)||payReason(pi,2,civsOf(D(card)));},
+    async run(pi,card){const sel=await pickMana(pi,card,2,civsOf(D(card)));if(!sel)return false;sel.forEach(m=>m.tapped=true);G.playN[pi]++;G.doppel29=card.uid;log('ドッペルデッカー・ワイバーンを2支払って召喚する');if(G.p[pi].hand.includes(card))await playCard(pi,card,{free:true,from:'hand',face:'c',via:'alt',summon:true});return true;}},
+  altCpu:(pi,card)=>G.p[pi].mana.filter(m=>!m.tapped).length<5,
+  txt:['自分のマナゾーンにカードが5枚以上あれば、このクリーチャーを2支払って召喚してもよい。そうしたら、このターンの終わりにこのクリーチャーを破壊し、カードを1枚引く。','スピードアタッカー（このクリーチャーは召喚酔いしない）','W・ブレイカー（このクリーチャーはシールドを2つブレイクする）'],
+  async onEnter(pi,c){if(G.doppel29!=null&&G.doppel29===c.uid){c.doppelT=G.turnNo;G.doppel29=null;}},
+  async endFx(pi,c){if(c.doppelT!==G.turnNo)return;c.doppelT=null;log('ドッペルデッカー・ワイバーン：ターンの終わりに破壊し、カードを1枚引く');await destroy(pi,c);if(!G.over)await draw(pi,1);}};
+DEFS.c1705={name:'フィーアカノン・ワイバーン',civ:['火'],cost:4,power:4000,type:'c',race:['アーマード・ワイバーン'],st:true,
+  txt:['S・トリガー（このクリーチャーをシールドゾーンから手札に加える時、コストを支払わずにすぐ召喚してもよい）','このクリーチャーが出た時、クリーチャーを2体選ぶ。この2体をバトルさせる。'],
+  async onEnter(pi){const all=[...G.p[pi].bz,...G.p[1-pi].bz].filter(x=>D(x).type==='c'&&(x.owner===pi||targetable(pi).includes(x)));if(all.length<2)return;
+    const a=await choose(pi,'バトルさせるクリーチャー（1体目）',all,l=>strongPick(l.filter(x=>x.owner===pi).length?l.filter(x=>x.owner===pi):l));if(!a)return;
+    const L=all.filter(x=>x!==a);const b2=await choose(pi,'バトルさせるクリーチャー（2体目）',L,l=>{const o=l.filter(x=>x.owner!==pi&&cmp(pow(x),pow(a))<0);return o.length?strongPick(o):(l.filter(x=>x.owner!==pi)[0]||l[0]);});if(!b2)return;
+    await battle(a.owner,a,b2.owner,b2);}};
+DEFS.c1706={name:'リトルバット・ワイバーン',civ:['火'],cost:2,power:2000,type:'c',race:['アーマード・ワイバーン'],
+  txt:['このクリーチャーが出た時、またはアンタップした時、自分の手札を1枚捨て、カードを1枚引く。'],
+  async onEnter(pi){await discardN(pi,1);if(!G.over)await draw(pi,1);},async onUntap(pi){await discardN(pi,1);if(!G.over)await draw(pi,1);}};
+{const _at61=attack;attack=async function(ai,a,t){try{if(G.vert29&&G.vert29[1-ai]&&t&&t.kind!=='creature'&&!G.over){const L=G.p[ai].bz.filter(x=>D(x).type==='c');if(L.length){const m=Math.min(...L.map(x=>pow(x)));const C=L.filter(x=>pow(x)===m);const x=C.length>1?await choose(ai,'バーチカル・ワイバーン：破壊する、パワーが一番小さい自分のクリーチャー',C,weakPick):C[0];if(x){log(`バーチカル・ワイバーン：『${nameOf(x)}』を破壊する`);await destroy(ai,x);}}if(G.over||!G.p[ai].bz.includes(a))return;}}catch(e){console.error(e);}return _at61.apply(this,arguments);};
+ const _st61=startTurn;startTurn=async function(pi){try{if(G.vert29)G.vert29[pi]=false;}catch(e){}return _st61.apply(this,arguments);};}
 
 /* 無色(2)で召喚（3文明そろい） */
 {const _po31=playOptions;playOptions=function(pi,card,zone){const out=_po31(pi,card,zone);try{const d=DEFS[card.id];if(zone==='hand'&&d&&d.tri2){let why;if(!q29Has3(pi,d.tri2))why=`マナゾーンに${d.tri2.join('・')}がそろっていません`;else{G.tri2on=card.uid;try{why=castReason(pi,card,'c','hand');}finally{G.tri2on=null;}}out.push({key:'tri2',label:'無色(2)支払って召喚する（3文明そろい）',why});}}catch(e){}return out;};}
