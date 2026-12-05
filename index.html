@@ -1395,6 +1395,18 @@ function playOptions(pi,card,zone){
 
 /* ===== 問い合わせ ===== */
 function isRemote(pi){return NET.role==='host'&&!!G&&!!G.p[pi].remote;}
+/* 同時に発動する能力：持ち主が順番を選ぶ（CPUはそのまま） */
+async function runOrdered(pi,items){
+  items=items.filter(Boolean);
+  if(items.length<2||G.p[pi].cpu){for(const it of items){if(G.over)return;if(it.ok&&!it.ok())continue;await it.fn();}return;}
+  let left=items.slice();
+  while(left.length&&!G.over){
+    left=left.filter(it=>!it.ok||it.ok());if(!left.length)break;
+    let it=left[0];
+    if(left.length>1){const v=await ask(pi,'同時に発動する能力があります。先に使う能力を選んでください',left.map((x,i)=>({label:x.label,value:i,card:x.c})));if(typeof v==='number'&&left[v])it=left[v];}
+    left.splice(left.indexOf(it),1);await it.fn();
+  }
+}
 function ask(pi,title,options,opt={}){
   if(isRemote(pi)){
     return remoteAsk(pi,{kind:'opts',title,cardId:opt.card?opt.card.id:null,options:options.map(o=>({label:o.label!==undefined?o.label:String(o.value),cardId:o.card?o.card.id:null}))})
@@ -1695,11 +1707,16 @@ async function putOnBZ(pi,card,o={}){
   const ctx={summon:!!o.summon,rev:!!o.rev,via:o.via||'',buzz:o.buzz||0,paid:!!o.paid,fromHand:!!o.fromHand,fromMana:!!o.fromMana,fromDeck:!!o.fromDeck};
   if(!o.noFx&&!G.over&&inPlay(pi,c)){
     if(d.type==='c'&&G.p[1-pi].bz.some(x=>(D(x).blockEnter||(D(x).blockEnterIf&&D(x).blockEnterIf(x,c)))&&!ignored(x)))log('相手の能力で、「出た時」の能力は発動しない');
-    else if(!ignored(c)&&D(c).onEnter){
+    else{
+      const items29=[];
+      if(!ignored(c)&&D(c).onEnter)items29.push({c,label:`『${d.name}』の「出た時」の能力`,ok:()=>inPlay(pi,c)&&!ignored(c),fn:async()=>{
       let times=1;
       const sw=d.type==='c'?P.ts.find(x=>D(x).dswitch&&!x.flipped&&!ignored(x)):null;
       if(sw&&await askYN(pi,`Dスイッチ：『${nameOf(sw)}』を上下逆さまにして、『${d.name}』の「出た時」の能力を2回使いますか？（ゲーム中に1度だけ）`,c,cc(c)>=6)){sw.flipped=true;times=2;log('Dスイッチ！ 「出た時」の能力が2回使われる');}
       for(let k=0;k<times&&!G.over&&inPlay(pi,c);k++){const ps=G.curSrc;G.curSrc=c;try{await D(c).onEnter(pi,c,ctx);}finally{G.curSrc=ps;}}
+      }});
+      if(d.type==='c')for(const x of [...P.bz,...P.ts]){if(x!==c&&!ignored(x)&&D(x).onMyEnter&&!D(x).myEnterLate)items29.push({c:x,label:`『${nameOf(x)}』の能力（自分のクリーチャーが出た時）`,ok:()=>inPlay(pi,x)&&!ignored(x),fn:async()=>{await D(x).onMyEnter(pi,x,c,ctx);x.meDone29=c.uid;}});}
+      await runOrdered(pi,items29);
     }
   }
   if(!o.noFx&&!G.over&&d.type==='c'){
@@ -1711,6 +1728,7 @@ async function putOnBZ(pi,card,o={}){
     if(!G.over&&d.type==='c'&&inPlay(pi,c)&&G.enterKill.some(l=>l.t===pi)){log(`ブラックルシファーの効果：『${nameOf(c)}』は破壊される`);await destroy(pi,c);}
     for(const x of [...P.bz,...P.ts]){
       if(G.over)break;
+      if(x.meDone29===c.uid){delete x.meDone29;continue;}
       if(inPlay(pi,x)&&!ignored(x)&&D(x).onMyEnter)await D(x).onMyEnter(pi,x,c,ctx);
     }
     if(d.type==='c'&&!G.over&&inPlay(pi,c))for(const g of P.grave.filter(y=>DEFS[y.id].graveOnMyEnter)){if(G.over||!inPlay(pi,c))break;if(P.grave.includes(g))await DEFS[g.id].graveOnMyEnter(pi,g,c,ctx);}
@@ -1902,7 +1920,7 @@ async function leaveBZ(pi,c,dest,o={}){
   if(isCr&&D(c).star&&!ignored(c)&&(c.under||[]).length){
     const u0=c.under[0];
     const nc={uid:u0.uid,id:u0.id,owner:pi,tapped:false,sick:c.sick,noAtk:false,under:c.under.slice(1).map(plain),gk:[],pm:0,atkN:0,et:c.et,u:{}};
-    P.bz.push(nc);stack=[plain(c)];
+    if(DEFS[nc.id].type==='t'){P.ts.push(nc);}else P.bz.push(nc);stack=[plain(c)];
     log(`スター進化：下にあった『${nameOf(nc)}』はバトルゾーンに残り、アンタップした`);
   }
   if(c.gr){
@@ -2321,7 +2339,7 @@ async function trigger(pi,card,atkPi,o={}){
   const sn29=P.bz.some(x=>D(x).stGrantSN&&!ignored(x));const rb29=P.bz.some(x=>D(x).rainbowST&&!ignored(x));const sn29ok=e=>(sn29&&!!e&&((e.type==='s'&&e.cost<=9)||hasR(card,'ナイト')))||(rb29&&!!e&&isDragon(card)&&e.cost<=7);
   if(d.side&&(d.side.st||eliz||sn29ok(d.side))&&!spellBanned(pi,d.side)){
     const use=await askYN(pi,`S・トリガー！『${d.side.name}』をコストを支払わずに唱えますか？`,card,true);
-    if(use){log('S・トリガー発動！');await playCard(pi,card,{free:true,from:'hand',face:'s',via:'trigger'});}
+    if(use){log('S・トリガー発動！');fxPush('trig',{who:pi,name:d.side.name,nm:'S・トリガー'});await fxWait(1300);await playCard(pi,card,{free:true,from:'hand',face:'s',via:'trigger'});}
     return;
   }
   const st=d.st||d.superST||o.forceST||(d.type==='c'&&(d.neo||d.evo)&&P.bz.some(x=>!ignored(x)&&q29SU(x).some(u=>DEFS[u.id]&&DEFS[u.id].soulShieldST)))||(d.stIf&&d.stIf(pi))||(eliz&&d.type==='s')||sn29ok(d);
@@ -2329,7 +2347,7 @@ async function trigger(pi,card,atkPi,o={}){
     const sFx=!!d.superST&&P.shields.length===0;
     const nm=d.superST?'スーパー・S・トリガー':'S・トリガー';
     const use=await askYN(pi,`${nm}！『${d.name}』をコストを支払わずに${d.type==='c'?'召喚':d.type==='t'?'出し':'唱え'}ますか？${sFx?'（シールドが0なので、S能力も使えます）':''}`,card,true);
-    if(use){log(`${nm}発動！${sFx?'（S能力つき）':''}`);await playCard(pi,card,{free:true,from:'hand',face:'c',via:'trigger',sFx});}
+    if(use){log(`${nm}発動！${sFx?'（S能力つき）':''}`);fxPush('trig',{who:pi,name:d.name,nm});await fxWait(1300);await playCard(pi,card,{free:true,from:'hand',face:'c',via:'trigger',sFx});}
     return;
   }
   const atkr=G.atkUid!=null?findBz(G.atkUid):null;
@@ -2406,6 +2424,7 @@ async function breakSome(by,who,src,n,pick){
   if(src&&D(src).qqqx&&!ignored(src)){G.brokenT[who]=(G.brokenT[who]||0);log(`5.S.D.：ブレイクされたシールド${broken.length}つは、手札のかわりに山札の上から4枚目に横向きに刺さる`);const ext=[];broken.forEach(s=>{ext.push(plain(s));(s.under||[]).forEach(u=>ext.push(plain(u)));s.under=[];});ext.forEach(x=>swInsert(who,x));await shieldsGone(who,broken);if(src&&!G.over&&G.p[src.owner].bz.includes(src)&&D(src).onBreak)await D(src).onBreak(src.owner,src,broken.length);return broken.length;}
   const toG=!!src&&!!D(src).shieldToGrave&&!ignored(src);
   log(`${O.name}のシールドを${broken.length}枚ブレイク！${toG?'（ブレイクされたシールドは墓地へ）':''}`);
+  fxPush('break',{n:broken.length,who,src:src?nameOf(src):''});await fxWait(1100);
   const sgo=toG?[]:broken.filter(s=>s.up&&DEFS[s.id].shieldGo);
   if(sgo.length)log(`シールド・ゴー：表向きの${sgo.map(s=>'『'+nameOf(s)+'』').join('、')}は手札のかわりに墓地に置かれた`);
   const ext=[];broken.forEach(s=>{if(s.under&&s.under.length){s.under.forEach(u=>ext.push({uid:u.uid,id:u.id,up:false}));s.under=[];}});
@@ -2599,8 +2618,12 @@ async function attack(ai,a,t){
     await onTappedHook(ai,a);if(G.over||!P.bz.includes(a))return;
     /* 攻撃する時の能力：攻撃を宣言したクリーチャーのものだけがトリガーする（革命チェンジ・侵略などで後から出たクリーチャーの「攻撃する時」はトリガーしない） */
     const atkBlk=G.p[1-ai].bz.some(y=>!ignored(y)&&D(y).blockAtkIf&&D(y).blockAtkIf(y,a));if(atkBlk)log('相手の能力で、このクリーチャーの「攻撃する時」の能力はトリガーしない');
-    if(!atkBlk&&!ignored(a)&&D(a).onAttack){const ps=G.curSrc;G.curSrc=a;try{await D(a).onAttack(ai,a);}finally{G.curSrc=ps;}if(G.over||!P.bz.includes(a))return;}
-    if(!atkBlk&&!ignored(a))for(const u of [...q29SU(a)]){if(G.over||!P.bz.includes(a))return;const ud=DEFS[u.id];if(ud&&ud.soulAttack)await ud.soulAttack(ai,a);}
+    {const it=[];const a0=a;
+    if(!atkBlk&&!ignored(a)&&D(a).onAttack)it.push({c:a,label:`『${nameOf(a)}』の「攻撃する時」の能力`,ok:()=>P.bz.includes(a0),fn:async()=>{const ps=G.curSrc;G.curSrc=a0;try{await D(a0).onAttack(ai,a0);}finally{G.curSrc=ps;}}});
+    if(!atkBlk&&!ignored(a))for(const u of [...q29SU(a)]){const ud=DEFS[u.id];if(ud&&ud.soulAttack)it.push({c:a,label:`超魂X『${ud.name}』の「攻撃する時」の能力`,ok:()=>P.bz.includes(a0),fn:async()=>{await ud.soulAttack(ai,a0);}});}
+    for(const x of [...P.bz,...P.ts]){if(!ignored(x)&&D(x).onMyAttack&&D(x).onMyAttack.length>=3&&it.length)it.push({c:x,label:`『${nameOf(x)}』の能力（自分のクリーチャーが攻撃する時）`,ok:()=>P.bz.includes(a0)&&inPlay(ai,x)&&!ignored(x),early:true,fn:async()=>{x.maDone29=G.turnNo+':'+a0.uid;await D(x).onMyAttack(ai,x,a0,G.atkN[ai]===1);}});}
+    if(it.some(z=>z.early)&&it.filter(z=>!z.early).length)await runOrdered(ai,it);else await runOrdered(ai,it.filter(z=>!z.early));
+    if(G.over||!P.bz.includes(a))return;}
     for(const x of (atkBlk?[]:linkMembers(a))){if(x===a||ignored(x)||!D(x).onAttack||!P.bz.includes(x))continue;await D(x).onAttack(ai,x);if(G.over||!P.bz.includes(a))return;}
     a=await tryRevChange(ai,a);G.atkUid=a.uid;
     if(G.over)return;
@@ -2648,6 +2671,7 @@ async function attack(ai,a,t){
     if(D(a).majibomb&&!ignored(a)){await majiBomber(ai,a,D(a).majibomb);if(G.over||!P.bz.includes(a))return;}
     for(const x of [...P.bz,...P.ts]){
       if(G.over||!P.bz.includes(a))break;
+      if(x.maDone29===G.turnNo+':'+a.uid){delete x.maDone29;continue;}
       if(inPlay(ai,x)&&!ignored(x)&&D(x).onMyAttack)await D(x).onMyAttack(ai,x,a,first);
     }
     if(G.over||!P.bz.includes(a))return;
@@ -2712,7 +2736,7 @@ async function attack(ai,a,t){
     if(t.kind!=='creature'){for(const x of [...O.bz]){if(G.over||!P.bz.includes(a))return;if(O.bz.includes(x)&&!ignored(x)&&D(x).onOppUnblocked)await D(x).onOppUnblocked(1-ai,x,a);}if(G.over||!P.bz.includes(a))return;}
     if(t.kind!=='creature'&&!ignored(a)&&D(a).onSelfUnblocked){await D(a).onSelfUnblocked(ai,a);if(G.over||!P.bz.includes(a))return;}
     if(t.kind==='creature'){await battle(ai,a,1-ai,t.c);return;}
-    if(t.kind==='player'&&!O.shields.length){await win(ai,`${P.name}のダイレクトアタックが決まりました！`);return;}
+    if(t.kind==='player'&&!O.shields.length){fxPush('direct',{by:ai,src:nameOf(a)});await fxWait(1700);await win(ai,`${P.name}のダイレクトアタックが決まりました！`);return;}
     if(O.shields.length&&D(a).noBreak&&!ignored(a))log(`『${nameOf(a)}』はシールドをブレイクできない`);
     else if(O.shields.length)await breakShields(ai,a);
     else if(t.kind==='shield'){await win(ai,`${P.name}がとどめを刺しました！`);}
@@ -2895,10 +2919,8 @@ async function startTurn(pi){
   for(const t of G.retNext.filter(t=>t.pi===pi)){const c=findBz(t.uid);if(c){log(`『${nameOf(c)}』は手札に戻る`);await leaveBZ(c.owner,c,'hand');}}
   G.retNext=G.retNext.filter(t=>t.pi!==pi);
   if(G.over)return;
-  for(const c of [...P.bz,...P.ts]){
-    if(G.over)return;
-    if(inPlay(pi,c)&&!ignored(c)&&D(c).startFx)await D(c).startFx(pi,c);
-  }
+  await runOrdered(pi,[...P.bz,...P.ts].filter(c=>!ignored(c)&&D(c).startFx).map(c=>({c,label:`『${nameOf(c)}』の能力（ターンのはじめ）`,ok:()=>inPlay(pi,c)&&!ignored(c),fn:()=>D(c).startFx(pi,c)})));
+  if(G.over)return;
   for(const s of [...P.shields]){if(G.over)return;if(s.up&&P.shields.includes(s)&&D(s).castleStart)await D(s).castleStart(pi,s);}
   for(const c of [...O.bz]){if(G.over)return;if(O.bz.includes(c)&&!ignored(c)&&D(c).oppStartFx)await D(c).oppStartFx(1-pi,c);}
   for(const m of [...P.mana]){if(G.over)return;if(P.mana.includes(m)&&D(m.card).manaStartFx)await D(m.card).manaStartFx(pi,m.card);}
@@ -2965,7 +2987,8 @@ async function endTurn(pi,eo){
     }
   }
   if(G.over)return;
-  for(const c of [...P.bz,...P.ts]){if(G.over)return;if(inPlay(pi,c)&&!ignored(c)&&D(c).endFx)await D(c).endFx(pi,c);}
+  await runOrdered(pi,[...P.bz,...P.ts].filter(c=>!ignored(c)&&D(c).endFx).map(c=>({c,label:`『${nameOf(c)}』の能力（ターンの終わり）`,ok:()=>inPlay(pi,c)&&!ignored(c),fn:()=>D(c).endFx(pi,c)})));
+  if(G.over)return;
   for(const c of [...O.bz,...O.ts]){
     if(G.over)return;
     if(!inPlay(1-pi,c)||ignored(c))continue;
@@ -4965,7 +4988,7 @@ DEFS.c174={name:'玖伍零壱',civ:['水'],cost:5,power:5000,type:'c',race:['ド
     if(!tgt.length&&!hasUnder)return;
     if(!await askYN(pi,'玖伍零壱：このカードを手札に戻して、ドラゴンの上に置き直しますか？',c,tgt.length>0||hasUnder))return;
     const i=P.bz.indexOf(c);P.bz.splice(i,1);(c.seals||[]).forEach(x=>P.grave.push(plain(x)));c.seals=[];
-    if(hasUnder){const u0=c.under[0];P.bz.push({uid:u0.uid,id:u0.id,owner:pi,tapped:c.tapped,sick:false,noAtk:false,under:c.under.slice(1).map(plain),gk:[],pm:0,atkN:c.atkN,et:c.et,u:{}});}
+    if(hasUnder){const u0=c.under[0];(DEFS[u0.id].type==='t'?P.ts:P.bz).push({uid:u0.uid,id:u0.id,owner:pi,tapped:c.tapped,sick:false,noAtk:false,under:c.under.slice(1).map(plain),gk:[],pm:0,atkN:c.atkN,et:c.et,u:{}});}
     P.hand.push(plain(c));log('玖伍零壱を手札に戻した');render();
     const L=P.bz.filter(x=>isDragon(x)&&DEFS[x.id].type==='c');
     const t=await choose(pi,'玖伍零壱を上に置くドラゴン',L,strongPick,true);
@@ -13936,6 +13959,48 @@ function cutIn(mine,sub){try{if(typeof document==='undefined'||(typeof NORENDER!
     if(prev!==null||G.turnNo<=2)cutIn(G.cur===ME,sub);}
     const mz=document.querySelector('.zone.mine'),oz=document.querySelector('.zone.theirs');if(mz)mz.classList.toggle('turnon',G.cur===ME);if(oz)oz.classList.toggle('turnon',G.cur!==ME);}
   else if(!G||UI.screen!=='game')CUT.seen=null;}catch(e){}return r;};}
+
+/* ===== 演出：シールドブレイク／ダイレクトアタック／S・トリガー ===== */
+function fxPush(kind,data){try{if(!G)return;G.fx29=G.fx29||[];G.fxN29=(G.fxN29||0)+1;G.fx29.push(Object.assign({id:G.fxN29,kind},data||{}));if(G.fx29.length>8)G.fx29.shift();render();}catch(e){}}
+const fxWait=ms=>((typeof FAST!=='undefined'&&FAST)||(typeof NORENDER!=='undefined'&&NORENDER))?Promise.resolve():new Promise(r=>setTimeout(r,ms));
+(function(){try{if(typeof document==='undefined')return;const s=document.createElement('style');s.textContent=`
+.fxl{position:fixed;inset:0;z-index:10000;pointer-events:none;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.fxl .dim{position:absolute;inset:0;background:radial-gradient(circle,rgba(0,0,0,.15),rgba(0,0,0,.7));animation:fxDim 1.1s ease forwards}
+.fxl .big{position:relative;font-weight:900;font-style:italic;letter-spacing:.04em;text-align:center;line-height:1.05;animation:fxPop 1.1s cubic-bezier(.15,1.6,.4,1) forwards}
+.fxl .big b{display:block;font-size:clamp(34px,10vw,72px)}
+.fxl .big{max-width:94vw}.fxl .big small{display:block;word-break:keep-all;overflow-wrap:anywhere;padding:0 4vw;font-size:clamp(13px,3.6vw,20px);font-style:normal;margin-top:6px;opacity:.95}
+.fxl.brk .big{color:#e0f7ff;text-shadow:0 0 18px #29b6f6,0 0 40px #0288d1,0 4px 0 #01579b}
+.fxl.brk.hurt .big{color:#ffebee;text-shadow:0 0 18px #ef5350,0 0 40px #c62828,0 4px 0 #7f0000}
+.fxl .shd{position:absolute;width:18vmin;height:24vmin;left:calc(50% - 9vmin);top:calc(50% - 12vmin);background:linear-gradient(135deg,rgba(179,229,252,.95),rgba(41,182,246,.5));border:2px solid #fff;animation:fxShard 1s ease-out forwards}
+.fxl.hurt .shd{background:linear-gradient(135deg,rgba(255,205,210,.95),rgba(229,57,53,.5))}
+.fxl .ring{position:absolute;width:20vmin;height:20vmin;border-radius:50%;border:6px solid #fff;left:calc(50% - 10vmin);top:calc(50% - 10vmin);animation:fxRing .8s ease-out forwards}
+.fxl.dir .flash{position:absolute;inset:0;background:#fff;animation:fxFlash 1.2s ease-out forwards}
+.fxl.dir .big{color:#fff8e1;text-shadow:0 0 20px #ffca28,0 0 50px #ff6f00,0 5px 0 #bf360c}
+.fxl.dir .big b{font-size:clamp(40px,12vw,90px)}
+.fxl.dir.lose .big{color:#fce4ec;text-shadow:0 0 20px #ff1744,0 0 50px #b71c1c,0 5px 0 #4a0000}
+.fxl .rays{position:absolute;width:220vmax;height:220vmax;left:calc(50% - 110vmax);top:calc(50% - 110vmax);background:repeating-conic-gradient(rgba(255,235,59,.55) 0 6deg,transparent 6deg 18deg);animation:fxSpin 1.4s linear forwards;opacity:.9}
+.fxl.trg .big{color:#fffde7;text-shadow:0 0 16px #ffeb3b,0 0 36px #ff9800,0 4px 0 #e65100}
+.fxl.trg .bolt{position:absolute;font-size:22vmin;animation:fxBolt .9s ease-out forwards}
+@keyframes fxDim{0%{opacity:0}15%{opacity:1}75%{opacity:1}100%{opacity:0}}
+@keyframes fxPop{0%{transform:scale(3) rotate(-8deg);opacity:0}18%{transform:scale(1) rotate(-4deg);opacity:1}80%{transform:scale(1.06) rotate(-4deg);opacity:1}100%{transform:scale(.9) rotate(-4deg);opacity:0}}
+@keyframes fxShard{0%{transform:translate(0,0) rotate(0);opacity:1}100%{transform:translate(var(--dx),var(--dy)) rotate(var(--r));opacity:0}}
+@keyframes fxRing{0%{transform:scale(.2);opacity:1}100%{transform:scale(6);opacity:0}}
+@keyframes fxFlash{0%{opacity:1}30%{opacity:.2}45%{opacity:.8}100%{opacity:0}}
+@keyframes fxSpin{0%{transform:rotate(0) scale(.6);opacity:0}15%{opacity:.9}80%{opacity:.7}100%{transform:rotate(60deg) scale(1);opacity:0}}
+@keyframes fxBolt{0%{transform:scale(.3);opacity:0}30%{transform:scale(1.2);opacity:1}100%{transform:scale(1.6);opacity:0}}
+@keyframes fxShake{0%,100%{transform:translate(0,0)}20%{transform:translate(-8px,4px)}40%{transform:translate(7px,-5px)}60%{transform:translate(-6px,3px)}80%{transform:translate(5px,-2px)}}
+body.fxshake{animation:fxShake .45s linear 2}
+`;document.head.appendChild(s);}catch(e){}})();
+const FXQ={seen:0,busy:false,q:[]};
+function fxShow(f){try{if(typeof document==='undefined'||(typeof NORENDER!=='undefined'&&NORENDER))return 0;const d=document.createElement('div');let h='',dur=1200;
+  if(f.kind==='break'){const hurt=f.who===ME;d.className='fxl brk'+(hurt?' hurt':'');let sh='';for(let i=0;i<10;i++){const a=Math.random()*Math.PI*2,r=35+Math.random()*35;sh+=`<i class="shd" style="--dx:${Math.cos(a)*r}vmin;--dy:${Math.sin(a)*r}vmin;--r:${Math.round(Math.random()*540-270)}deg;clip-path:polygon(${[0,1,2].map(()=>Math.round(Math.random()*100)+'% '+Math.round(Math.random()*100)+'%').join(',')})"></i>`;}
+    h=`<div class="dim"></div><i class="ring"></i>${sh}<div class="big"><b>SHIELD BREAK!</b><small>${hurt?'あなたの':'相手の'}シールドを ${f.n}枚 ブレイク${f.src?'　─ '+esc(f.src):''}</small></div>`;dur=1150;}
+  else if(f.kind==='direct'){const lose=f.by!==ME;d.className='fxl dir'+(lose?' lose':'');h=`<div class="flash"></div><div class="rays"></div><div class="big"><b>DIRECT<br>ATTACK!!</b><small>${f.src?esc(f.src)+'の':''}ダイレクトアタック！</small></div>`;dur=1700;try{document.body.classList.add('fxshake');setTimeout(()=>document.body.classList.remove('fxshake'),950);}catch(e){}}
+  else if(f.kind==='trig'){d.className='fxl trg';h=`<div class="dim"></div><div class="rays"></div><span class="bolt" style="left:8%;top:18%">⚡</span><span class="bolt" style="right:8%;bottom:16%;animation-delay:.15s">⚡</span><div class="big"><b>${esc(f.nm||'S・トリガー')}!!</b><small>${f.who===ME?'あなたの':'相手の'}『${esc(f.name||'')}』発動！</small></div>`;dur=1300;}
+  else return 0;
+  d.innerHTML=h;document.body.appendChild(d);setTimeout(()=>{try{d.remove();}catch(e){}},dur);return dur;}catch(e){return 0;}}
+function fxPump(){if(FXQ.busy||!FXQ.q.length)return;FXQ.busy=true;const f=FXQ.q.shift();const d=fxShow(f)||0;setTimeout(()=>{FXQ.busy=false;fxPump();},Math.max(0,d-150));}
+{const _r62=render;render=function(){const r=_r62.apply(this,arguments);try{if(G&&UI.screen==='game'){const n=G.fxN29||0;if(n<FXQ.seen)FXQ.seen=0;for(const f of (G.fx29||[]))if(f.id>FXQ.seen){FXQ.seen=f.id;if(f.id>=n-3)FXQ.q.push(f);}fxPump();}else{FXQ.seen=0;}}catch(e){}return r;};}
 {let k=0;const iv=setInterval(()=>{k++;if(NET.db){roomsStart();clearInterval(iv);}else if(k>120||NET.db===null)clearInterval(iv);},500);}
 
 /* ===== ハイパーモード（Zラッシュ・ハイパー化）の表示と処理 ===== */
